@@ -1,0 +1,206 @@
+/* منطق اللعبة (بدون أي اعتماد على الرسم أو الواجهة) */
+(function () {
+  var FW = window.FW, C = FW.CONFIG, CR = FW.CROPS, H = C.HOUSE;
+  function mod(a, n) { return ((a % n) + n) % n; }
+
+  var Grid = FW.Grid = {
+    isCanal: function (t) { return mod(t, C.PITCH) === C.CHUNK; },
+    inBounds: function (x, z) { return x >= C.MIN && x <= C.MAX && z >= C.MIN && z <= C.MAX; },
+    chunkOf: function (x, z) {
+      if (!Grid.inBounds(x, z) || Grid.isCanal(x) || Grid.isCanal(z)) return null;
+      return { cx: Math.floor(x / C.PITCH), cz: Math.floor(z / C.PITCH) };
+    },
+    ckey: function (cx, cz) { return cx + ',' + cz; },
+    key: function (x, z) { return x + ',' + z; }
+  };
+
+  var Game = FW.Game = { data: null, listeners: [], dirty: false };
+
+  Game.on = function (f) { Game.listeners.push(f); };
+  Game.emit = function (type, p) {
+    Game.dirty = true;
+    for (var i = 0; i < Game.listeners.length; i++) {
+      try { Game.listeners[i](type, p || {}); } catch (e) { console.error(e); }
+    }
+  };
+
+  Game.newData = function () {
+    return {
+      v: C.VERSION, coins: C.START_COINS,
+      seeds: { wheat: 3, barley: 0, corn: 0 },
+      crops: { wheat: 0, barley: 0, corn: 0 },
+      chunks: ['0,0'], tiles: {},
+      tool: 'info', seed: 'wheat', paint: false,
+      savedAt: Date.now()
+    };
+  };
+
+  Game.load = function (now) {
+    var d = Game.newData(), s = FW.Save.read();
+    if (s && typeof s === 'object') {
+      if (typeof s.coins === 'number' && s.coins >= 0) d.coins = Math.floor(s.coins);
+      FW.CROP_ORDER.forEach(function (id) {
+        if (s.seeds && s.seeds[id] >= 0) d.seeds[id] = Math.floor(s.seeds[id]);
+        if (s.crops && s.crops[id] >= 0) d.crops[id] = Math.floor(s.crops[id]);
+      });
+      if (Array.isArray(s.chunks) && s.chunks.length) d.chunks = s.chunks.filter(function (k) { return typeof k === 'string'; });
+      if (d.chunks.indexOf('0,0') < 0) d.chunks.unshift('0,0');
+      if (s.tiles && typeof s.tiles === 'object') {
+        Object.keys(s.tiles).forEach(function (k) {
+          var t = s.tiles[k], p = k.split(',');
+          if (!t || p.length !== 2) return;
+          if (t.t === 'soil' || t.t === 'fence' || (t.t === 'crop' && CR[t.c])) d.tiles[k] = t;
+        });
+      }
+      if (typeof s.tool === 'string') d.tool = s.tool;
+      if (CR[s.seed]) d.seed = s.seed;
+      d.paint = !!s.paint;
+    }
+    Game.data = d;
+    Game.tick(now || Date.now()); // تقدم النمو أثناء غياب اللاعب
+    Game.dirty = false;
+    return d;
+  };
+
+  Game.save = function () {
+    if (!Game.data) return false;
+    Game.data.savedAt = Date.now();
+    var ok = FW.Save.write(Game.data);
+    if (ok) Game.dirty = false;
+    return ok;
+  };
+
+  Game.reset = function () { FW.Save.clear(); Game.data = Game.newData(); Game.emit('reset'); };
+
+  /* ---------- استعلامات ---------- */
+  Game.isHouse = function (x, z) { return x >= H.x && x < H.x + H.w && z >= H.z && z < H.z + H.d; };
+  Game.isOwned = function (x, z) {
+    var c = Grid.chunkOf(x, z);
+    return !!c && Game.data.chunks.indexOf(Grid.ckey(c.cx, c.cz)) >= 0;
+  };
+  Game.getTile = function (x, z) { return Game.data.tiles[Grid.key(x, z)] || null; };
+  Game.landPrice = function () { return C.LAND_BASE * Game.data.chunks.length; };
+  Game.canBuyChunk = function (cx, cz) {
+    var d = Game.data, k = Grid.ckey(cx, cz);
+    if (cx < -1 || cx > 1 || cz < -1 || cz > 1) return { ok: false, msg: 'خارج حدود العالم' };
+    if (d.chunks.indexOf(k) >= 0) return { ok: false, msg: 'هذه الأرض ملكك بالفعل' };
+    var adj = d.chunks.some(function (o) {
+      var p = o.split(','); return Math.abs(p[0] - cx) + Math.abs(p[1] - cz) === 1;
+    });
+    if (!adj) return { ok: false, adjacent: false, msg: 'يمكنك شراء الأراضي المجاورة لمزرعتك فقط' };
+    var price = Game.landPrice();
+    if (d.coins < price) return { ok: false, adjacent: true, msg: 'تحتاج ' + price + ' 🪙', price: price };
+    return { ok: true, adjacent: true, price: price };
+  };
+
+  /* ---------- النمو ---------- */
+  function growMs(t) { return CR[t.c].time * 1000; }
+  Game.advance = function (t, now) {
+    var from = t.last || now;
+    var wet = Math.max(0, Math.min(now, t.wetUntil || 0) - from);
+    t.grown = Math.min(growMs(t), (t.grown || 0) + wet);
+    t.last = now;
+  };
+  Game.progress = function (t, now) {
+    if (now !== undefined) Game.advance(t, now);
+    return Math.min(1, (t.grown || 0) / growMs(t));
+  };
+  Game.isRipe = function (t) { return (t.grown || 0) >= growMs(t); };
+  Game.isWet = function (t, now) { return !Game.isRipe(t) && (t.wetUntil || 0) > now; };
+  Game.tick = function (now) {
+    var tiles = Game.data.tiles;
+    for (var k in tiles) if (tiles[k].t === 'crop') Game.advance(tiles[k], now);
+  };
+
+  /* ---------- الإجراءات ---------- */
+  function fail(msg) { return { ok: false, msg: msg }; }
+  function changed(x, z) { Game.emit('tile', { x: x, z: z }); Game.emit('inv'); }
+
+  Game.apply = function (tool, x, z, now) {
+    now = now || Date.now();
+    var d = Game.data;
+    if (!Grid.inBounds(x, z) || Grid.chunkOf(x, z) === null) return fail('هذه قناة ماء 💧');
+    if (!Game.isOwned(x, z)) return fail('هذه الأرض ليست ملكك');
+    if (Game.isHouse(x, z)) return fail('هذا بيت المزارع 🏠');
+    var k = Grid.key(x, z), t = d.tiles[k] || null;
+
+    switch (tool) {
+      case 'info':
+        if (t && t.t === 'crop') {
+          var def = CR[t.c], p = Math.floor(Game.progress(t, now) * 100);
+          if (Game.isRipe(t)) return { ok: true, msg: def.icon + ' ' + def.name + ': ناضج! جاهز للحصاد' };
+          return { ok: true, msg: def.icon + ' ' + def.name + ': ' + p + '٪ ' + (Game.isWet(t, now) ? '(مروي 💧)' : '(يحتاج ري)') };
+        }
+        if (t && t.t === 'soil') return { ok: true, msg: 'تربة محروثة' };
+        if (t && t.t === 'fence') return { ok: true, msg: 'سياج' };
+        return { ok: true, msg: 'أرض عشبية' };
+
+      case 'hoe':
+        if (!t) { d.tiles[k] = { t: 'soil' }; changed(x, z); return { ok: true }; }
+        return fail(t.t === 'fence' ? 'هنا سياج' : t.t === 'crop' ? 'يوجد محصول هنا' : 'الأرض محروثة بالفعل');
+
+      case 'plant':
+        if (!t) return fail('احرث الأرض أولاً ⛏️');
+        if (t.t === 'fence') return fail('هنا سياج');
+        if (t.t === 'crop') return fail('يوجد محصول هنا');
+        var id = d.seed;
+        if (!CR[id]) return fail('اختر نوع البذور');
+        if (d.seeds[id] <= 0) return { ok: false, needSeeds: true, msg: 'لا توجد بذور ' + CR[id].name + ' — اشترِ من المتجر' };
+        d.seeds[id]--;
+        d.tiles[k] = { t: 'crop', c: id, grown: 0, wetUntil: 0, last: now };
+        changed(x, z); return { ok: true };
+
+      case 'water':
+        if (!t || t.t !== 'crop') return fail('لا يوجد محصول للري');
+        Game.advance(t, now);
+        if (Game.isRipe(t)) return fail('المحصول ناضج، احصده 🧺');
+        t.wetUntil = now + growMs(t) * C.WET_FACTOR;
+        changed(x, z); return { ok: true };
+
+      case 'harvest':
+        if (!t || t.t !== 'crop') return fail('لا يوجد محصول للحصاد');
+        Game.advance(t, now);
+        if (!Game.isRipe(t)) return fail('لم ينضج بعد');
+        var cd = CR[t.c];
+        d.crops[t.c] += cd.yield;
+        d.tiles[k] = { t: 'soil' };
+        changed(x, z); return { ok: true, msg: '+' + cd.yield + ' ' + cd.icon, harvested: t.c };
+
+      case 'fence':
+        if (t) return fail(t.t === 'fence' ? 'هنا سياج بالفعل' : 'الأرض مشغولة');
+        if (d.coins < C.FENCE_COST) return fail('تحتاج ' + C.FENCE_COST + ' 🪙');
+        d.coins -= C.FENCE_COST; d.tiles[k] = { t: 'fence' };
+        changed(x, z); return { ok: true };
+
+      case 'remove':
+        if (!t) return fail('لا شيء للإزالة');
+        if (t.t === 'fence') d.coins += 1;
+        if (t.t === 'crop') d.tiles[k] = { t: 'soil' }; else delete d.tiles[k];
+        changed(x, z); return { ok: true };
+    }
+    return fail('أداة غير معروفة');
+  };
+
+  /* ---------- المتجر ---------- */
+  Game.buySeed = function (id, n) {
+    var def = CR[id], d = Game.data; n = n || 1;
+    if (!def) return fail('نوع غير معروف');
+    if (d.coins < def.seed * n) return fail('عملاتك لا تكفي');
+    d.coins -= def.seed * n; d.seeds[id] += n; Game.emit('inv'); return { ok: true };
+  };
+  Game.sell = function (id) {
+    var def = CR[id], d = Game.data, n = d.crops[id] || 0;
+    if (!def || n <= 0) return fail('لا يوجد ما يُباع');
+    d.coins += n * def.price; d.crops[id] = 0; Game.emit('inv');
+    return { ok: true, msg: 'بعت ' + n + ' ' + def.icon + ' بـ ' + (n * def.price) + ' 🪙' };
+  };
+  Game.buyChunk = function (cx, cz) {
+    var r = Game.canBuyChunk(cx, cz);
+    if (!r.ok) return r;
+    Game.data.coins -= r.price;
+    Game.data.chunks.push(Grid.ckey(cx, cz));
+    Game.emit('chunks', { cx: cx, cz: cz }); Game.emit('inv');
+    return { ok: true, msg: 'تم شراء الأرض 🎉' };
+  };
+  Game.setPref = function (k, v) { Game.data[k] = v; Game.emit('pref'); };
+})();

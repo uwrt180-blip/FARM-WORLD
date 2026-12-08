@@ -1,0 +1,36 @@
+/* الإعدادات الثابتة وتعريف المحاصيل */
+(function () {
+  var FW = window.FW = window.FW || {};
+  FW.CONFIG = {
+    VERSION: 1,
+    SAVE_KEY: 'farmworld_save_v1',
+    CHUNK: 10,          // أبعاد الأرض الواحدة 10×10
+    PITCH: 11,          // 10 مربعات + قناة ماء واحدة
+    MIN: -12, MAX: 21,  // حدود العالم (3×3 أراضٍ)
+    START_COINS: 120,
+    FENCE_COST: 2,
+    LAND_BASE: 150,     // سعر الأرض = LAND_BASE × عدد الأراضي المملوكة
+    WET_FACTOR: 0.6,    // مدة بقاء التربة مبللة نسبةً إلى زمن النمو
+    AUTOSAVE_MS: 5000,
+    HOUSE: { x: 4, z: 4, w: 2, d: 2 }
+  };
+  // time: زمن النمو بالثواني (مع الري) | seed: سعر البذرة | price: سعر بيع الوحدة
+  FW.CROPS = {
+    wheat:  { id: 'wheat',  name: 'حنطة', icon: '🌾', seed: 4,  time: 45, yield: 2, price: 5,
+              stalk: [0x7fcf5a, 0x93c94d, 0xd9c36a], head: [0x7fcf5a, 0xa7cf55, 0xe8c860], grid: 3, height: 0.7 },
+    barley: { id: 'barley', name: 'شعير', icon: '🌿', seed: 6,  time: 60, yield: 2, price: 7,
+              stalk: [0x7fcf5a, 0x8fc450, 0xcfb066], head: [0x7fcf5a, 0x9fc653, 0xd6a649], grid: 3, height: 0.65 },
+    corn:   { id: 'corn',   name: 'ذرة',  icon: '🌽', seed: 10, time: 90, yield: 3, price: 8,
+              stalk: [0x6fc24f, 0x6bbd45, 0x8fb347], head: [0x6fc24f, 0xb9d36a, 0xf3cf3a], grid: 2, height: 1.0 }
+  };
+  FW.CROP_ORDER = ['wheat', 'barley', 'corn'];
+  FW.TOOLS = [
+    { id: 'info',    icon: '👆', name: 'معلومات' },
+    { id: 'hoe',     icon: '⛏️', name: 'حراثة' },
+    { id: 'plant',   icon: '🌱', name: 'بذر' },
+    { id: 'water',   icon: '💧', name: 'ري' },
+    { id: 'harvest', icon: '🧺', name: 'حصاد' },
+    { id: 'fence',   icon: '🚧', name: 'سياج' },
+    { id: 'remove',  icon: '🗑️', name: 'إزالة' }
+  ];
+})();

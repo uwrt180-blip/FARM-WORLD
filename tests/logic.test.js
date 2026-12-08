@@ -1,0 +1,65 @@
+/* اختبار منطق اللعبة في Node: node tests/logic.test.js */
+global.window = global;
+var store = {};
+global.localStorage = { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } };
+['config', 'save', 'state', 'net'].forEach(function (f) { require('../js/' + f + '.js'); });
+var FW = global.FW, G = FW.Game, assert = require('assert');
+var T0 = 1000000, n = 0;
+function ok(c, m) { assert(c, m); n++; }
+
+G.load(T0);
+ok(G.data.coins === 120 && G.data.chunks.length === 1, 'new game');
+// شبكة
+ok(FW.Grid.isCanal(10) && FW.Grid.isCanal(-1) && FW.Grid.isCanal(21) && FW.Grid.isCanal(-12) && !FW.Grid.isCanal(9), 'canals');
+ok(FW.Grid.chunkOf(0, 0).cx === 0 && FW.Grid.chunkOf(-2, 11).cx === -1 && FW.Grid.chunkOf(-2, 11).cz === 1 && FW.Grid.chunkOf(10, 3) === null, 'chunkOf');
+// البيت والقناة
+ok(G.apply('hoe', 4, 4, T0).ok === false, 'house blocked');
+ok(G.apply('hoe', 10, 3, T0).ok === false, 'canal blocked');
+ok(G.apply('hoe', 12, 3, T0).ok === false, 'unowned blocked');
+// دورة المحصول
+ok(G.apply('plant', 1, 1, T0).ok === false, 'plant needs soil');
+ok(G.apply('hoe', 1, 1, T0).ok, 'hoe');
+ok(G.apply('hoe', 1, 1, T0).ok === false, 'hoe twice');
+G.data.seed = 'wheat';
+ok(G.apply('plant', 1, 1, T0).ok && G.data.seeds.wheat === 2, 'plant');
+var t = G.getTile(1, 1);
+G.tick(T0 + 100000);
+ok(G.progress(t) === 0, 'no growth without water');
+ok(G.apply('water', 1, 1, T0 + 100000).ok, 'water');
+ok(G.apply('harvest', 1, 1, T0 + 110000).ok === false, 'not ripe');
+G.tick(T0 + 100000 + 27000); // 45s*0.6 = 27s ماء واحد
+ok(Math.abs(G.progress(t) - 0.6) < 0.001, 'progress 60% after one watering: ' + G.progress(t));
+G.tick(T0 + 200000);
+ok(Math.abs(G.progress(t) - 0.6) < 0.001, 'water ran out');
+G.apply('water', 1, 1, T0 + 200000);
+G.tick(T0 + 300000);
+ok(G.isRipe(t), 'ripe after 2nd watering');
+var h = G.apply('harvest', 1, 1, T0 + 300000);
+ok(h.ok && G.data.crops.wheat === 2 && G.getTile(1, 1).t === 'soil', 'harvest');
+// بيع وشراء
+var c0 = G.data.coins;
+ok(G.sell('wheat').ok && G.data.coins === c0 + 10 && G.data.crops.wheat === 0, 'sell');
+ok(G.buySeed('corn', 5).ok && G.data.seeds.corn === 5 && G.data.coins === c0 + 10 - 50, 'buy seeds');
+// سياج
+var c1 = G.data.coins;
+ok(G.apply('fence', 2, 2, T0).ok && G.data.coins === c1 - 2 && G.getTile(2, 2).t === 'fence', 'fence');
+ok(G.apply('remove', 2, 2, T0).ok && !G.getTile(2, 2), 'remove fence');
+// شراء أرض
+ok(G.canBuyChunk(1, 1).ok === false, 'diagonal not allowed');
+G.data.coins = 100; ok(G.buyChunk(1, 0).ok === false, 'not enough coins');
+G.data.coins = 1000;
+ok(G.buyChunk(1, 0).ok && G.data.coins === 850 && G.isOwned(12, 3), 'buy land');
+ok(G.landPrice() === 300, 'price grows');
+ok(G.canBuyChunk(1, 1).ok, 'now adjacent');
+// حفظ وتحميل مع تقدم بعيداً عن اللعبة
+G.apply('hoe', 3, 3, T0); G.apply('plant', 3, 3, T0); G.apply('water', 3, 3, T0);
+ok(G.save(), 'save');
+G.load(T0 + 3600000);
+ok(G.data.chunks.length === 2 && G.isRipe(G.getTile(3, 3)) === false, 'offline: only watered time counts (27s of 45s)');
+ok(Math.abs(G.progress(G.getTile(3, 3)) - 0.6) < 0.001, 'offline progress');
+// حفظ تالف
+store['farmworld_save_v1'] = '{bad json';
+G.load(T0); ok(G.data.coins === 120, 'corrupt save falls back');
+store['farmworld_save_v1'] = JSON.stringify({ coins: 'x', tiles: { '1,1': { t: 'crop', c: 'nope' } }, chunks: [] });
+G.load(T0); ok(G.data.coins === 120 && !G.getTile(1, 1) && G.data.chunks[0] === '0,0', 'sanitized save');
+console.log('OK - ' + n + ' assertions passed');
