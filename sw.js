@@ -1,7 +1,7 @@
 /* تخزين محلي للملفات الأساسية — لا يعتمد على شبكة خارجية */
 'use strict';
 var CACHE_NAME = 'farm-world-offline-v3';
-var CORE = ['./','./index.html','./css/style.css','./js/config.js','./js/save.js','./js/state.js','./js/net.js','./js/world.js','./js/input.js','./js/ui.js','./js/main.js','./manifest.json'];
+var CORE = ['./','./index.html','./css/style.css','./manifest.json'];
 self.addEventListener('install', function (event) {
   event.waitUntil(caches.open(CACHE_NAME).then(function (cache) { return cache.addAll(CORE); }).then(function () { return self.skipWaiting(); }));
 });
