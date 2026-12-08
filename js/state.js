@@ -181,6 +181,18 @@
     return fail('أداة غير معروفة');
   };
 
+  Game.applyChunk = function (tool, cx, cz) {
+    var now = Date.now(), n = 0, x, z, t, r;
+    for (z = cz * C.PITCH; z < cz * C.PITCH + C.CHUNK; z++) for (x = cx * C.PITCH; x < cx * C.PITCH + C.CHUNK; x++) {
+      t = Game.getTile(x, z); if (!t || t.t !== 'crop') continue;
+      Game.advance(t, now);
+      if (tool === 'water' && (Game.isRipe(t) || Game.isWet(t, now))) continue;
+      if (tool === 'harvest' && !Game.isRipe(t)) continue;
+      r = Game.apply(tool, x, z, now); if (r.ok) n++;
+    }
+    return n;
+  };
+
   /* ---------- المتجر ---------- */
   Game.buySeed = function (id, n) {
     var def = CR[id], d = Game.data; n = n || 1;

@@ -57,6 +57,8 @@
         delete ptrs[e.pointerId];
         if (count() < 2) pinch = null;
         if (allowTap && wasSingle && !moved) {
+          var bd = W.badgeAt(e.clientX, e.clientY);
+          if (bd) { cb.onBadge(bd); return; }
           var t = W.tileFromClient(e.clientX, e.clientY);
           if (t) { W.setCursor(t.x, t.z); cb.onTap(t.x, t.z); }
         }

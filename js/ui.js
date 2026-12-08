@@ -132,11 +132,15 @@
 
   /* ---------- نقرة على العالم ---------- */
   UI.onTap = function (x, z, silentFail) {
-    if (!Grid.chunkOf(x, z)) { if (!silentFail) UI.toast('قناة ماء 💧'); return; }
+    if (!Grid.chunkOf(x, z)) { if (!silentFail) UI.toast(x <= C.MIN || x >= C.MAX || z <= C.MIN || z >= C.MAX ? 'النهر 💧' : 'شارع 🛣️'); return; }
     if (!G.isOwned(x, z)) { var c = Grid.chunkOf(x, z); UI.askBuyLand(c.cx, c.cz); return; }
     var r = G.apply(G.data.tool, x, z);
     if (r.msg) UI.toast(r.msg);
     if (r.needSeeds && !silentFail) UI.openShop('seeds');
+  };
+  UI.onBadge = function (b) {
+    var n = G.applyChunk(b.kind, b.cx, b.cz);
+    UI.toast(b.kind === 'water' ? 'تم ري ' + n + ' محصول 💧' : 'تم حصاد ' + n + ' محصول 🧺');
   };
   UI.onPaint = function (x, z) {
     if (!Grid.chunkOf(x, z) || !G.isOwned(x, z)) return;

@@ -9,7 +9,8 @@
     FW.UI.init();
     FW.Input.init(document.getElementById('gl'), {
       onTap: function (x, z) { FW.UI.onTap(x, z); },
-      onPaint: function (x, z) { FW.UI.onPaint(x, z); }
+      onPaint: function (x, z) { FW.UI.onPaint(x, z); },
+      onBadge: function (b) { FW.UI.onBadge(b); }
     });
 
     setInterval(function () { var now = Date.now(); FW.Game.tick(now); FW.World.tickVisuals(now); }, 1000);
