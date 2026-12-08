@@ -140,6 +140,11 @@
   };
   UI.onBadge = function (b) {
     var n = G.applyChunk(b.kind, b.cx, b.cz);
+    if (b.kind === 'plant') {
+      var def = CR[G.data.seed];
+      if (!n) { UI.toast('لا توجد بذور ' + def.name + ' — اشترِ من المتجر'); UI.openShop('seeds'); return; }
+      UI.toast('تم زرع ' + n + ' ' + def.icon + (n < b.n ? ' (نفدت البذور)' : '')); return;
+    }
     UI.toast(b.kind === 'water' ? 'تم ري ' + n + ' محصول 💧' : 'تم حصاد ' + n + ' محصول 🧺');
   };
   UI.onPaint = function (x, z) {

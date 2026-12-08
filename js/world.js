@@ -2,7 +2,7 @@
 (function () {
   var FW = window.FW, C = FW.CONFIG, G = FW.Game, Grid = FW.Grid, CR = FW.CROPS, HS = C.HOUSE;
   var HW = 32, HH = 16, TW = 64, TH = 32, ELEV = 14, S = 1.5, SS = 2;
-  var LD0 = -11, LD1 = 21, RV0 = -21, RV1 = 31, BK0 = -70, BK1 = 80, badges = [], hits = [], bankTrees = [];
+  var LD0 = -11, LD1 = 21, RV0 = -16, RV1 = 26, BK0 = -70, BK1 = 80, badges = [], hits = [], bankTrees = [];
   var X0 = C.MIN, X1 = C.MAX + 1, OX = 34, OY = 2, SW = 68, SH = 37;
   var CW = 2200, CH = 1130, COX = 1100, COY = 412;
   var cv, ctx, dpr = 1, VW = 1, VH = 1, cam = { x: 5, z: 5 }, zoom = .6, cursor = null;
@@ -261,17 +261,19 @@
   }
 
   function calcBadges(now) {
-    var per = {}, out = [];
+    var per = {}, out = [], seed = G.data.seed;
     Object.keys(G.data.tiles).forEach(function (key) {
-      var t = G.data.tiles[key]; if (t.t !== 'crop') return;
+      var t = G.data.tiles[key]; if (t.t !== 'crop' && t.t !== 'soil') return;
       var p = key.split(','), x = +p[0], z = +p[1], c = Grid.chunkOf(x, z); if (!c) return;
-      var ck = Grid.ckey(c.cx, c.cz), e = per[ck] || (per[ck] = { cx: c.cx, cz: c.cz, d: [0, 0, 0], r: [0, 0, 0] });
-      var a = G.isRipe(t) ? e.r : G.isWet(t, now) ? null : e.d; if (a) { a[0]++; a[1] += x; a[2] += z; }
+      var ck = Grid.ckey(c.cx, c.cz), e = per[ck] || (per[ck] = { cx: c.cx, cz: c.cz, s: [0, 0, 0], d: [0, 0, 0], r: [0, 0, 0] });
+      var a = t.t === 'soil' ? e.s : G.isRipe(t) ? e.r : G.isWet(t, now) ? null : e.d; if (a) { a[0]++; a[1] += x; a[2] += z; }
     });
     Object.keys(per).forEach(function (ck) {
-      var e = per[ck], both = e.d[0] && e.r[0];
-      if (e.d[0]) out.push({ kind: 'water', cx: e.cx, cz: e.cz, n: e.d[0], x: e.d[1] / e.d[0] + .5, z: e.d[2] / e.d[0] + .5, ox: both ? -24 : 0 });
-      if (e.r[0]) out.push({ kind: 'harvest', cx: e.cx, cz: e.cz, n: e.r[0], x: e.r[1] / e.r[0] + .5, z: e.r[2] / e.r[0] + .5, ox: both ? 24 : 0 });
+      var e = per[ck], list = [], i;
+      if (e.s[0]) list.push({ kind: 'plant', icon: CR[seed] ? CR[seed].icon : '🌱', v: e.s });
+      if (e.d[0]) list.push({ kind: 'water', v: e.d });
+      if (e.r[0]) list.push({ kind: 'harvest', v: e.r });
+      for (i = 0; i < list.length; i++) out.push({ kind: list[i].kind, icon: list[i].icon, cx: e.cx, cz: e.cz, n: list[i].v[0], x: list[i].v[1] / list[i].v[0] + .5, z: list[i].v[2] / list[i].v[0] + .5, ox: (i - (list.length - 1) / 2) * 48 });
     });
     badges = out;
   }
@@ -284,8 +286,8 @@
       ctx.save(); ctx.translate(q[0] + b.ox * s, q[1] + bob - 6 * s); ctx.scale(s, s);
       ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 30, 12, 3.5, 0, 0, 7); ctx.fill();
       poly(ctx, [[-7, 15], [0, 25], [7, 15]], '#d9a93f');
-      ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.fillStyle = lg(ctx, -19, 19, '#fffaf0', b.kind === 'water' ? '#cfeaf8' : '#f3e2b0'); ctx.fill(); ctx.strokeStyle = '#d9a93f'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'water' ? '💧' : '🧺', 0, 1);
+      ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.fillStyle = lg(ctx, -19, 19, '#fffaf0', b.kind === 'water' ? '#cfeaf8' : b.kind === 'plant' ? '#d8f0b8' : '#f3e2b0'); ctx.fill(); ctx.strokeStyle = '#d9a93f'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'water' ? '💧' : b.kind === 'plant' ? b.icon : '🧺', 0, 1);
       ctx.fillStyle = '#3b2a14'; ctx.beginPath(); ctx.arc(14, -14, 8.5, 0, 7); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(b.n > 99 ? '99+' : b.n, 14, -13.5);
       ctx.restore();
@@ -298,11 +300,12 @@
     var i, q, a, bank = sq(BK0, BK1), riv = sq(RV0, RV1);
     poly(ctx, bank, lg(ctx, bank[0][1], bank[2][1], '#78a843', '#4d7f2f'));
     poly(ctx, riv, null, '#d6c994', 12);
-    poly(ctx, riv, lg(ctx, riv[0][1], riv[2][1], '#5db4d0', '#1d6a98'));
+    poly(ctx, riv, lg(ctx, riv[0][1], riv[2][1], '#63bccb', '#2a7ba0'));
+    poly(ctx, sq(LD0 - 2.5, LD1 + 2.5), 'rgba(140,222,222,.22)'); poly(ctx, sq(LD0 - 1.4, LD1 + 1.4), 'rgba(170,236,226,.28)'); poly(ctx, sq(LD0 - .6, LD1 + .6), 'rgba(200,246,235,.30)');
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3;
     for (i = 0; i < ripples.length; i++) {
       q = ripples[i]; a = Math.sin(time * 1.2 + q.p); if (a < .1) continue;
-      ctx.globalAlpha = a * .45; ctx.beginPath(); ctx.moveTo(q.x - q.l / 2 + Math.sin(time * .7 + q.p) * 3, q.y); ctx.lineTo(q.x + q.l / 2 + Math.sin(time * .7 + q.p) * 3, q.y); ctx.stroke();
+      ctx.globalAlpha = a * .38; ctx.beginPath(); ctx.moveTo(q.x - q.l / 2 + Math.sin(time * .7 + q.p) * 3, q.y); ctx.lineTo(q.x + q.l / 2 + Math.sin(time * .7 + q.p) * 3, q.y); ctx.stroke();
     }
     ctx.globalAlpha = 1;
   }
@@ -364,7 +367,7 @@
     for (i = 0; i < 4; i++) spr['t' + i] = tree(i);
     spr.house = houseSprite();
     for (i = 0; i < 3; i++) spr['r' + i] = road(i);
-    while (c < 260) { x = RV0 + r() * (RV1 - RV0); z = RV0 + r() * (RV1 - RV0); if (x < LD0 - 1 || x > LD1 + 1 || z < LD0 - 1 || z > LD1 + 1) { var q = px(x, z, 0); ripples.push({ x: q[0], y: q[1], p: r() * 6.28, l: 8 + r() * 14 }); c++; } }
+    while (c < 140) { x = RV0 + r() * (RV1 - RV0); z = RV0 + r() * (RV1 - RV0); if (x < LD0 - 1 || x > LD1 + 1 || z < LD0 - 1 || z > LD1 + 1) { var q = px(x, z, 0); ripples.push({ x: q[0], y: q[1], p: r() * 6.28, l: 8 + r() * 14 }); c++; } }
     for (z = -46; z <= 56; z++) for (x = -46; x <= 56; x++) {
       if (x >= RV0 - 1 && x <= RV1 && z >= RV0 - 1 && z <= RV1) continue;
       if (hash(x + 500, z + 500) < .05) { var kk = hash(z, x * 3); bankTrees.push({ k: 'tree', x: x, z: z, v: kk < .35 ? 1 : kk < .88 ? 0 : 2, sc: 1.5 + hash(x, z * 7) * .6, s: x + z }); }
@@ -387,6 +390,7 @@
   };
   World.onGameEvent = function (type, p) {
     if (type === 'tile') { needObjs = true; burst(p.x, p.z); }
+    else if (type === 'pref') needObjs = true;
     else if (type === 'chunks' || type === 'reset') { needCache = true; needObjs = true; }
   };
   World.tickVisuals = function (now) { if (G.data) calcBadges(now); };
