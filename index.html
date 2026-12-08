@@ -1,47 +1,63 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#2f6b2f">
-<title>عالم المزارع - FARM WORLD</title>
-<link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1a1a">
+  <title>FARM WORLD - عالم المزارع 3D</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/main.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.js"
+    }
+  }
+  </script>
 </head>
 <body>
-<canvas id="gl"></canvas>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
 
-<div id="hud">
-  <div class="chip" id="coins">🪙 <b id="coinsVal">0</b></div>
-  <div class="chip" id="titleChip">🚜 عالم المزارع</div>
-  <div class="hud-btns">
-    <button class="round" id="btnPaint" title="وضع الرسم">✋</button>
-    <button class="round" id="btnShop" title="المتجر">🏪</button>
-    <button class="round" id="btnMenu" title="الإعدادات">⚙️</button>
+    <!-- شاشة التحميل -->
+    <div id="loadingScreen" class="screen">
+      <div class="loading-content">
+        <h1>FARM WORLD</h1>
+        <p>لعبة المزرعة الاحترافية</p>
+        <div class="progress-bar"><div class="progress-fill" id="loadProgress"></div></div>
+      </div>
+    </div>
+
+    <!-- واجهة المستخدم العلوية -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-top">
+        <div class="stat-pill"><span class="icon">🪙</span><span id="coinsDisplay">500</span></div>
+        <div class="stat-pill"><span class="icon">🌾</span><span id="cropsDisplay">0</span></div>
+        <div class="stat-pill"><span class="icon">☀️</span><span id="dayDisplay">اليوم 1</span></div>
+      </div>
+    </div>
+
+    <!-- شريط الأدوات السفلي -->
+    <div id="toolbar" class="toolbar hidden">
+      <button class="tool-btn active" data-tool="select">👆<br><span>تحديد</span></button>
+      <button class="tool-btn" data-tool="plow">🚜<br><span>حراثة</span></button>
+      <button class="tool-btn" data-tool="plant">🌱<br><span>زراعة</span></button>
+      <button class="tool-btn" data-tool="water">💧<br><span>ري</span></button>
+      <button class="tool-btn" data-tool="harvest">🧺<br><span>حصاد</span></button>
+    </div>
+
+    <!-- نافذة اختيار المحصول -->
+    <div id="cropModal" class="modal hidden">
+      <div class="modal-content">
+        <h2>اختر محصولاً للزراعة</h2>
+        <div class="crop-grid" id="cropGrid"></div>
+        <button class="close-btn" id="closeCropModal">إلغاء</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
   </div>
-</div>
 
-<div id="seedbar" class="hidden"></div>
-<div id="toolbar"></div>
-<div id="toast"></div>
-
-<div id="modal" class="hidden">
-  <div class="sheet">
-    <div class="sheet-head"><h2 id="modalTitle"></h2><button class="round" id="modalClose">✖</button></div>
-    <div id="modalTabs"></div>
-    <div id="modalBody"></div>
-  </div>
-</div>
-
-<div id="boot"><div class="boot-box">🚜<h1>FARM WORLD</h1><p id="bootMsg">جارٍ التحميل…</p></div></div>
-
-<script src="js/config.js"></script>
-<script src="js/save.js"></script>
-<script src="js/state.js"></script>
-<script src="js/net.js"></script>
-<script src="js/world.js"></script>
-<script src="js/input.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/main.js"></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
