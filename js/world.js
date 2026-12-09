@@ -8,7 +8,7 @@
   var cv, ctx, dpr = 1, VW = 1, VH = 1, cam = { x: 5, z: 5 }, zoom = .6, cursor = null;
   var cache = null, objs = [], needObjs = true, needCache = true, parts = [], spr = {}, ripples = [], clouds = [], time = 0, last = 0;
   var World = FW.World = {};
-  var TRK0 = -18.5, TRK1 = 28.5, TL = TRK1 - TRK0, MALL = { x: -31, z: -30, w: 8, d: 7 };   // سكة القطار خلف النهر + مكان المول
+  var TRK0 = -18.5, TRK1 = 28.5, TL = TRK1 - TRK0, MALL = { x: -31, z: -30, w: 8, d: 7 }, LOT = { x0: -19, x1: 30, z0: -33, z1: -21.6 };   // سكة القطار خلف النهر + مكان المول
 
   function rng(s) { return function () { s |= 0; s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function hash(x, z) { var h = Math.imul(x * 374761393 + z * 668265263 | 0, 1274126177); h ^= h >>> 13; return (Math.imul(h, 1103515245) >>> 0) / 4294967296; }
@@ -394,7 +394,7 @@
     trainPts = out.slice();
     out = out.concat(VEH);
     walkers.forEach(function (w) { if (!w.hid) out.push(w); });
-    out.push(FARMER);
+    out.push(FARMER); out = out.concat(facWorkers());
     TKP = truckActor(Date.now()); if (TKP) out.push(TKP);
     return out.sort(function (a, b) { return a.s - b.s; });
   }
@@ -419,10 +419,11 @@
     }
   }
   /* ---------- شاحنة نقل المنتجات: تجي من الطريق العام، تقف قدام بيت المزارع، تحمّل وتروح للسوق ثم ترجع بالعملات ---------- */
-  var TKC = C.TRUCK, TK_V = 3, TKP = null, TK_STOP = 26;
-  var TK_ROUTES = [   // مسارين متعاكسين (مرة تجي من اليمين ومرة من اليسار) — كلها على خطوط محورية
-    { pts: [[22.3, 2.3], [22.3, TKC.STOP.z], [-12.3, TKC.STOP.z], [-12.3, 14.7]] },
-    { pts: [[-12.3, 19.7], [-12.3, TKC.STOP.z], [22.3, TKC.STOP.z], [22.3, 13.7]] }
+  var TKC = C.TRUCK, TK_V = 3.2, TKP = null, TK_STOP = 26;
+  var TK_S0 = TK_V * (TKC.ARR / 1000 - 2 * 4 / TK_V) + 4, TK_S1 = 3 + TK_V * (TKC.LEAVE / 1000 - 2 * 3 / TK_V);   // مسافة الوصول والمغادرة
+  var TK_ROUTES = [   // طريق مستقيم يخترق المزرعة من غابة لغابة: مرة تجي من الشرق وتروح للغرب، ومرة العكس
+    { pts: [[TKC.STOP.x + TK_S0, TKC.STOP.z], [TKC.STOP.x - TK_S1, TKC.STOP.z]] },
+    { pts: [[TKC.STOP.x - TK_S0, TKC.STOP.z], [TKC.STOP.x + TK_S1, TKC.STOP.z]] }
   ];
   TK_ROUTES.forEach(function (r) {
     var i, a, b, L = 0, hit = null;
@@ -434,12 +435,12 @@
     r.L = L; r.stop = hit;
   });
   TK_STOP = TK_ROUTES[0].stop;
-  function tkArrive(t) {          // t بالثواني (0..10): سرعة ثابتة ثم فرملة ناعمة عند نقطة الوقوف
-    var D = 4, td = 2 * D / TK_V, e1 = 10 - td, k;
+  function tkArrive(t) {          // t بالثواني: سرعة ثابتة ثم فرملة ناعمة عند نقطة الوقوف
+    var D = 4, td = 2 * D / TK_V, e1 = TKC.ARR / 1000 - td, k;
     if (t <= e1) return TK_STOP - D - TK_V * (e1 - t);
     k = Math.min(t - e1, td); return TK_STOP - D + TK_V * k - (TK_V / (2 * td)) * k * k;
   }
-  function tkLeave(t) {           // t بالثواني (0..8): تسارع ناعم ثم سرعة ثابتة
+  function tkLeave(t) {           // t بالثواني: تسارع ناعم ثم سرعة ثابتة
     var D = 3, ta = 2 * D / TK_V;
     return t < ta ? (TK_V / (2 * ta)) * t * t : D + TK_V * (t - ta);
   }
@@ -460,16 +461,16 @@
     if (!tr || tr.st === 'idle') return null;
     if (tr.st === 'trip') {
       e = now - tr.t0; ri = tr.n % 2;
-      if (e < TKC.ARR) s = tkArrive(e / TKC.ARR * 10);
+      if (e < TKC.ARR) s = tkArrive(e / 1000);
       else if (e < TKC.ARR + TKC.LOAD) { s = TK_STOP; full = e > TKC.ARR + TKC.LOAD * .5; }
-      else if (e < TKC.ARR + TKC.LOAD + TKC.LEAVE) { s = TK_STOP + tkLeave((e - TKC.ARR - TKC.LOAD) / TKC.LEAVE * 8); full = true; }
-      else if (e >= tr.dur - TKC.ARR && e < tr.dur) { ri = (tr.n + 1) % 2; s = tkArrive((e - (tr.dur - TKC.ARR)) / TKC.ARR * 10); coins = true; }
+      else if (e < TKC.ARR + TKC.LOAD + TKC.LEAVE) { s = TK_STOP + tkLeave((e - TKC.ARR - TKC.LOAD) / 1000); full = true; }
+      else if (e >= tr.dur - TKC.ARR && e < tr.dur) { ri = (tr.n + 1) % 2; s = tkArrive((e - (tr.dur - TKC.ARR)) / 1000); coins = true; }
       else return null;
     } else if (tr.st === 'parked') { ri = (tr.n + 1) % 2; s = TK_STOP; coins = true; }
-    else { e = now - tr.t1; if (e >= TKC.LEAVE) return null; ri = (tr.n + 1) % 2; s = TK_STOP + tkLeave(e / TKC.LEAVE * 8); }
+    else { e = now - tr.t1; if (e >= TKC.LEAVE) return null; ri = (tr.n + 1) % 2; s = TK_STOP + tkLeave(e / 1000); }
     r = TK_ROUTES[ri]; p = routePos(r, s);
     p.kind = 't'; p.h = ELEV * Math.min(clamp(22 - p.x, 0, 1), clamp(p.x + 12, 0, 1));   // منحدر صغير بين الطريق العام وشارع المزرعة
-    p.alpha = clamp(s / 1.2, 0, 1) * clamp((r.L - s) / 1.2, 0, 1);
+    p.alpha = clamp(s / 2.5, 0, 1) * clamp((r.L - s) / 2.5, 0, 1);
     p.s = p.x + p.z; p.full = full; p.coins = coins;
     return p;
   }
@@ -543,6 +544,13 @@
     }
     ctx.stroke();
     poly(ctx, sq(a - .2, b + .2), null, '#4b4f55', 2.2); poly(ctx, sq(a + .2, b - .2), null, '#4b4f55', 2.2);
+    [[26, 54], [-44, -16]].forEach(function (e) {   // طريق الغابة: الشاحنة تجي وتروح منه
+      var z0 = TKC.STOP.z - .75, z1 = TKC.STOP.z + .75;
+      poly(ctx, [px(e[0], z0 - .25, 0), px(e[1], z0 - .25, 0), px(e[1], z1 + .25, 0), px(e[0], z1 + .25, 0)], '#a99a78');
+      poly(ctx, [px(e[0], z0, 0), px(e[1], z0, 0), px(e[1], z1, 0), px(e[0], z1, 0)], '#6d7075');
+      ctx.save(); ctx.setLineDash([10, 8]); ln(ctx, px(e[0], TKC.STOP.z, 0), px(e[1], TKC.STOP.z, 0), '#e9d98c', 2); ctx.restore();
+    });
+    drawFactoryPads();
   }
 
 
@@ -604,9 +612,9 @@
         g = mod(o.u - c.u, L) - T.l - VT[o.type].l - .4;
         if (g < 2.4) vt = Math.min(vt, Math.max(0, g * 1.2));
       }
-      if (TKP && TKP.h < 2) {                       // السيارات تتمهل إذا الشاحنة قدامها على الطريق العام
+      if (TKP && TKP.h < 2) {                       // السيارات تتمهل/تقف إذا الشاحنة قدامها أو تقطع طريقها
         var tdx = TKP.x - c.x, tdz = TKP.z - c.z, tah = c.ax === 'x' ? tdx * c.dir : tdz * c.dir, tlat = c.ax === 'x' ? Math.abs(tdz) : Math.abs(tdx);
-        if (tlat < .8 && tah > 0 && tah < 3.4) vt = Math.min(vt, Math.max(0, (tah - 1.9) * 1.3));
+        if (tlat < (c.ax === TKP.ax ? .8 : 1.7) && tah > 0 && tah < 4.4) vt = Math.min(vt, Math.max(0, (tah - 2.1) * 1.3));
       }
       for (j = 0; j < 2; j++) {                     // التوقف قبل ممر مشاة فيه شخص
         z = ZONES[j]; if (!z.busy) continue;
@@ -675,8 +683,8 @@
 
   /* ---------- الناس: مشاة بملابس وأشكال متنوعة، يتوقفون عند الرصيف حتى تمر السيارة أو القطار ---------- */
   var WR = [
-    { p: [[-.5, -.5], [10.5, -.5], [10.5, 10.5], [-.5, 10.5]], loop: 1 },
-    { p: [[-.5, 20.5], [-.5, 10.5], [10.5, 10.5], [10.5, 20.5]] }   // ممنوع أي مسار داخل أرض بيت المزارع
+    { p: [[-.5, -.5], [10.5, -.5], [10.5, 10.2], [-.5, 10.2]], loop: 1 },
+    { p: [[-.5, 20.5], [-.5, 10.2], [10.5, 10.2], [10.5, 20.5]] }   // ممنوع أي مسار داخل أرض بيت المزارع
   ], walkers = [], NOGO = { x0: .2, x1: 9.8, z0: .2, z1: 9.8 };
   var SKIN = ['#e3b78f', '#c58d62', '#f0c9a2', '#a8714a', '#d9a577'], HAIR = ['#1f1a17', '#2e231b', '#3d2c20', '#14110f', '#5a4636'];
   var PEOPLE = [   // نوع الشخص: لباس طويل (ثوب/عباءة) أو عادي
@@ -1206,7 +1214,48 @@
   function drawActor(c) { if (c.kind === 't') drawTruck(c); else if (c.kind === 'w') drawWalker(c); else if (c.kind === 'v') drawVeh(c); else if (c.kind === 'f') drawPerson(c); else drawCar(c); }
 
   /* ---------- المصانع والطاحونة ---------- */
-  var BLD = [];   // فارغة: المكان جاهز لبناء المصانع الجديدة (كل مصنع = {x,z,w,d,h,label,wall,roof,chim})
+  var BLD = [];   // المصانع المبنية (كل مصنع = {x,z,w,d,h,label,wall,roof,chim})
+  function facBuilt(f) { var d = G.data; return !!(d && d.fac && d.fac[f.id]); }
+  World.syncFactories = function () {
+    BLD.length = 0;
+    FW.FACTORIES.forEach(function (f) {
+      if (!facBuilt(f) || f.look === 'mill') return;
+      var B = { x: f.x, z: f.z, w: f.w, d: f.d, h: f.h, label: f.sign, wall: f.wall, roof: f.roof, chim: f.chim || [], fid: f.id };
+      bSprite(B); BLD.push(B);
+    });
+    needObjs = true;
+  };
+  function drawFactoryPads() {   // أرضية المصانع + لافتة «أرض للبناء» للمصانع غير المبنية
+    FW.FACTORIES.forEach(function (f) {
+      var built = facBuilt(f), q;
+      poly(ctx, [px(f.x - .6, f.z - .6, 0), px(f.x + f.w + .6, f.z - .6, 0), px(f.x + f.w + .6, f.z + f.d + .6, 0), px(f.x - .6, f.z + f.d + .6, 0)],
+        built ? '#d3cfc1' : 'rgba(255,255,255,.14)', built ? '#8f8b7d' : 'rgba(255,255,255,.6)', 1.6);
+      if (!built) {
+        q = px(f.x + f.w / 2, f.z + f.d / 2, 0);
+        ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.font = '34px sans-serif'; ctx.fillStyle = '#000'; ctx.fillText('🏗️', q[0], q[1] - 16);
+        ctx.font = 'bold 15px sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(40,40,30,.75)'; ctx.fillStyle = '#fff';
+        ctx.strokeText(f.name, q[0], q[1] + 12); ctx.fillText(f.name, q[0], q[1] + 12);
+        ctx.font = 'bold 11px sans-serif'; ctx.lineWidth = 3; ctx.strokeText('مستوى ' + f.lvl + ' • ' + f.cost + ' 🪙', q[0], q[1] + 30); ctx.fillText('مستوى ' + f.lvl + ' • ' + f.cost + ' 🪙', q[0], q[1] + 30);
+        ctx.restore();
+      }
+    });
+  }
+  var WORKP = [{ t: 'casual', cl: ['#e8892b', '#c46f1c'], pants: '#35405a', head: 'cap' }, { t: 'casual', cl: ['#2f7fb5', '#245f88'], pants: '#2f3a4f', head: 'cap' }, { t: 'woman', cl: ['#c0392b', '#8e2a20'], head: 'hijab', sc: '#f3e7d3' }];
+  function facWorkers() {   // العمال: يتحركون قدام المصنع وهو يشتغل، ويقفون إذا توقف
+    var d = G.data, out = [];
+    if (!d || !d.fac) return out;
+    FW.FACTORIES.forEach(function (f, fi) {
+      var fa = d.fac[f.id], i, ph, u, v, lane, wx;
+      if (!fa || !fa.w) return;
+      for (i = 0; i < fa.w; i++) {
+        ph = time * .55 * (fa.run ? 1 : 0) + i * 2.1 + fi * 1.3; u = Math.sin(ph); v = Math.cos(ph);
+        lane = f.z + f.d + 1.0 + (i % 2) * .9; wx = f.x + 1.3 + (f.w - 2.6) * (i + .5) / fa.w + u * (fa.run ? 1.1 : 0);
+        out.push({ kind: 'f', x: wx, z: lane, h: 0, s: wx + lane, fx: v >= 0 ? 1 : -1, front: true, walk: !!fa.run && Math.abs(v) > .2, ph: time * 5 + i, P: WORKP[(i + fi) % 3], sk: SKIN[(i + fi) % 5], hc: HAIR[(i + fi) % 5] });
+      }
+    });
+    return out;
+  }
   function bSprite(B) {
     var w = B.w, d = B.d, Hh = B.h, Wd = (w + d) * HW + 40, Ht = (w + d) * HH + Hh + 110, Ox = d * HW + 20, Oy = Hh + 90, chim = [];
     var c = mk(Wd, Ht, function (g) {
@@ -1329,6 +1378,7 @@
     var RR2 = RZ2(); if (RR2) n.push({ k: 'pen2', x: RR2.ox, z: RR2.oz, s: RR2.ox + RR2.oz + 10, big: true });
     n.push({ k: 'station', x: -14, z: -20, s: -33, big: true });
     BLD.forEach(function (B) { n.push({ k: 'bld', x: B.x, z: B.z, def: B, s: B.x + B.z + B.w + B.d - .5, big: true }); });
+    FW.FACTORIES.forEach(function (f) { if (f.look === 'mill' && facBuilt(f)) n.push({ k: 'mill', x: f.x + f.w / 2 - .5, z: f.z + f.d / 2 - .5, s: f.x + f.z + (f.w + f.d) / 2, big: true }); });
     for (z = -1; z <= 1; z++) for (x = -1; x <= 1; x++) {
       if (d.chunks.indexOf(Grid.ckey(x, z)) >= 0) continue;
       c = G.canBuyChunk(x, z); n.push({ k: 'sign', x: x * 11 + 5, z: z * 11 + 5, buy: !!c.adjacent, price: G.landPrice(), s: x * 11 + z * 11 + 10 });
@@ -1367,6 +1417,11 @@
     if (RB && G.data.coop.milk > 0) out.push({ kind: 'milk', cx: 0, cz: 0, n: G.data.coop.milk, x: RB.ox + 9.2, z: RB.oz + 7.5, ox: 0 });
     var RB3 = RZ3(); if (RB3 && G.data.coop3.wool + G.data.coop3.oeggs > 0) out.push({ kind: 'prod3', cx: 0, cz: 0, n: G.data.coop3.wool + G.data.coop3.oeggs, x: RB3.ox + 9.2, z: RB3.oz + 7.5, ox: 0 });
     var RB2 = RZ2(); if (RB2 && G.data.coop2.milk > 0) out.push({ kind: 'milk2', cx: 0, cz: 0, n: G.data.coop2.milk, x: RB2.ox + 9.2, z: RB2.oz + 7.5, ox: 0 });
+    if (G.data.fac) FW.FACTORIES.forEach(function (f) {
+      var fa = G.data.fac[f.id]; if (!fa) return;
+      if (fa.out > 0) out.push({ kind: 'fac', id: f.id, icon: FW.GOODS[f.out.g].icon, cx: 0, cz: 0, n: fa.out, x: f.x + f.w / 2, z: f.z + f.d + .3, ox: 0 });
+      else if (!fa.w) out.push({ kind: 'fac', id: f.id, icon: '👷', cx: 0, cz: 0, n: 0, x: f.x + f.w / 2, z: f.z + f.d + .3, ox: 0 });
+    });
     var tk = G.data.truck;
     if (tk && tk.st === 'parked' && tk.value > 0) out.push({ kind: 'truck', cx: 0, cz: 0, n: tk.value, x: C.TRUCK.STOP.x, z: C.TRUCK.STOP.z, ox: 0 });
     badges = out;
@@ -1381,8 +1436,8 @@
       ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 30, 12, 3.5, 0, 0, 7); ctx.fill();
       poly(ctx, [[-7, 15], [0, 25], [7, 15]], '#d9a93f');
       ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.fillStyle = lg(ctx, -19, 19, '#fffaf0', b.kind === 'water' ? '#cfeaf8' : b.kind === 'plant' ? '#d8f0b8' : b.kind === 'hoe' ? '#e6c9a0' : '#f3e2b0'); ctx.fill(); ctx.strokeStyle = '#d9a93f'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'truck' ? '💰' : b.kind === 'egg' ? '🥚' : (b.kind === 'milk' || b.kind === 'milk2') ? '🥛' : b.kind === 'prod3' ? '🧶' : b.kind === 'water' ? '💧' : b.kind === 'plant' ? b.icon : b.kind === 'hoe' ? '⛏️' : '🧺', 0, 1);
-      var lab = b.kind === 'truck' ? (b.n >= 1000 ? (b.n / 1000).toFixed(1) + 'k' : '' + b.n) : (b.n > 99 ? '99+' : '' + b.n), tw;
+      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'truck' ? '💰' : b.kind === 'fac' ? b.icon : b.kind === 'egg' ? '🥚' : (b.kind === 'milk' || b.kind === 'milk2') ? '🥛' : b.kind === 'prod3' ? '🧶' : b.kind === 'water' ? '💧' : b.kind === 'plant' ? b.icon : b.kind === 'hoe' ? '⛏️' : '🧺', 0, 1);
+      var lab = b.kind === 'fac' && !b.n ? '+' : b.kind === 'truck' ? (b.n >= 1000 ? (b.n / 1000).toFixed(1) + 'k' : '' + b.n) : (b.n > 99 ? '99+' : '' + b.n), tw;
       ctx.font = 'bold 10px sans-serif'; tw = Math.max(0, ctx.measureText(lab).width + 6 - 17);
       ctx.save(); ctx.strokeStyle = '#3b2a14'; ctx.lineWidth = 17; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(14 - tw / 2, -14); ctx.lineTo(14 + tw / 2, -14); ctx.stroke(); ctx.restore();
       ctx.fillStyle = '#fff'; ctx.fillText(lab, 14, -13.5);
@@ -1468,38 +1523,49 @@
     for (i = 0; i < 3; i++) { spr['s' + i] = soil(i, false); spr['w' + i] = soil(i, true); }
     FW.CROP_ORDER.forEach(function (id) { for (var s = 0; s < 5; s++) for (var v = 0; v < 2; v++) spr['c' + id + s + v] = crop(id, s, v); });
     for (i = 0; i < 4; i++) spr['t' + i] = tree(i);
-    spr.house = houseSprite(); spr.path = pathTile(); BLD.forEach(bSprite); initVeh(); initWalkers();
+    spr.house = houseSprite(); spr.path = pathTile(); World.syncFactories(); initVeh(); initWalkers();
     for (i = 0; i < 3; i++) spr['r' + i] = road(i);
     while (c < 140) { x = RV0 + r() * (RV1 - RV0); z = RV0 + r() * (RV1 - RV0); if (x < LD0 - 1 || x > LD1 + 1 || z < LD0 - 1 || z > LD1 + 1) { var q = px(x, z, 0); ripples.push({ x: q[0], y: q[1], p: r() * 6.28, l: 8 + r() * 14 }); c++; } }
     for (z = -46; z <= 56; z++) for (x = -46; x <= 56; x++) {
       if (x >= RV0 - 1 && x <= RV1 && z >= RV0 - 1 && z <= RV1) continue;
       if (x >= -22 && x <= 30 && z >= -22 && z <= 30) continue;
+      if ((x >= 27 || x <= -17) && Math.abs(z - TKC.STOP.z + .5) < 2.6) continue;   // ممر طريق الشاحنة
+      if (((x >= 27 && x <= 55) || (x <= -17 && x >= -56)) && z >= 11 && z <= 27) continue;   // لا أشجار طويلة تغطي الطريق من الأمام
       if (x >= -22 && x <= 34 && z >= -37 && z <= -21) continue;   // منطقة المصانع والطاحونة   // منطقة السكة
       if (x >= MALL.x - 3 && x < MALL.x + MALL.w + 4 && z >= MALL.z - 3 && z < MALL.z + MALL.d + 4) continue;   // منطقة المول
       if (hash(x + 500, z + 500) < .05) { var kk = hash(z, x * 3); bankTrees.push({ k: 'tree', x: x, z: z, v: kk < .35 ? 1 : kk < .88 ? 0 : 2, sc: 1.5 + hash(x, z * 7) * .6, s: x + z }); }
     }
+    function roadTree(x, z) { var kk = hash(z, x * 3); bankTrees.push({ k: 'tree', x: x, z: z, v: kk < .35 ? 1 : kk < .88 ? 0 : 2, sc: 1.6 + hash(x, z * 7) * .5, s: x + z }); }
+    for (i = 0; i < 10; i++) [[33, 1], [-24, -1]].forEach(function (e) {   // أشجار على جانبي الطريق + سدّ الغابة بنهايته
+      roadTree(e[0] + e[1] * (i * 2.3), 7.6 + (i % 2) * .6);
+    });
+    [[46.5, 1], [-34, -1]].forEach(function (e) { for (i = 0; i < 4; i++) { roadTree(e[0] + e[1] * (i % 2) * 1.8, 8.4 + i * 1.7); roadTree(e[0] + e[1] * 3.4, 9 + i * 1.5); } });
     for (i = 0; i < 4; i++) clouds.push({ x: RV0 + r() * 50, z: RV0 + r() * 50, s: .6 + r() * .6 });
     zoom = clamp(VW / 780, .42, 1.1); cam.x = 5; cam.z = 6;
     last = Date.now();
   };
   World.getZoom = function () { return zoom; };
+  World.camTo = function (x, z) { cam.x = x; cam.z = z; };
   World.setZoom = function (z) { zoom = clamp(z, .32, 2.4); };
   World.setCursor = function (x, z) { cursor = { x: x, z: z }; };
-  World.panBy = function (dx, dz) { cam.x = clamp(cam.x + dx, X0 + 1, X1 - 1); cam.z = clamp(cam.z + dz, X0 + 1, X1 - 1); };
+  World.panBy = function (dx, dz) { cam.x = clamp(cam.x + dx, -20, 32); cam.z = clamp(cam.z + dz, -34, X1 - 1); };
   World.groundPoint = function (cx, cy) {
     var r = cv.getBoundingClientRect(), cs = px(cam.x, cam.z, ELEV), wx = cs[0] + (cx - r.left - VW / 2) / zoom, wy = cs[1] + (cy - r.top - VH / 2) / zoom, s = (wy + ELEV) / HH, d = wx / HW;
     return { x: (s + d) / 2, z: (s - d) / 2 };
   };
   World.tileFromClient = function (cx, cy) {
     var p = World.groundPoint(cx, cy), x = Math.floor(p.x), z = Math.floor(p.z);
+    if (x >= LOT.x0 - 2 && x <= LOT.x1 && z >= LOT.z0 - 6 && z <= LOT.z1 + 1) return { x: x, z: z };   // ساحة المصانع
     return Grid.inBounds(x, z) ? { x: x, z: z } : null;
   };
   World.onGameEvent = function (type, p) {
     if (type === 'tile') { needObjs = true; burst(p.x, p.z); }
     else if (type === 'truck' && G.data) calcBadges(Date.now());
     else if (type === 'pref' || type === 'ranch') needObjs = true;
+    else if (type === 'facbuilt') { World.syncFactories(); if (G.data) calcBadges(Date.now()); }
+    else if (type === 'fac' && G.data) calcBadges(Date.now());
     else if (type === 'inv' && G.data) calcBadges(Date.now());
-    else if (type === 'chunks' || type === 'reset') { needCache = true; needObjs = true; }
+    else if (type === 'chunks' || type === 'reset') { needCache = true; needObjs = true; World.syncFactories(); }
   };
   var dbg = { hit: 0, nogo: 0, carcar: 0, minWalkerCar: 99, waited: 0 };   // خطافات للاختبار الآلي
   World._dbg = {

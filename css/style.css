@@ -111,3 +111,8 @@ input { user-select: text; -webkit-user-select: text; font-family: inherit; }
 .row.done { opacity: .75; }
 .truckbox { text-align: center; padding: 6px 4px 10px; font-weight: 800; line-height: 1.7; }
 .truckbox .big { font-size: 46px; display: block; }
+
+.facrow .info small { display: block; margin-top: 2px; }
+.facst { display: block; }
+.facrow .buyctl .btn { flex: 1; }
+.hint { line-height: 1.5; }

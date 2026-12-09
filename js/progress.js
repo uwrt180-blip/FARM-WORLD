@@ -5,7 +5,7 @@
 
   /* ---------- الخبرة والمستويات (لا نهاية للمستويات) ---------- */
   FW.CROP_XP = { wheat: 2, barley: 2, corn: 3, fava: 3, strawb: 4, melon: 6 };
-  G.xpNeed = function (lv) { return 50 + 25 * lv + 5 * lv * lv; };        // خبرة الانتقال من المستوى lv إلى lv+1
+  G.xpNeed = function (lv) { return Math.round(120 + 70 * lv + 22 * lv * lv); };   // مستويات بطيئة (أبطأ ~4 مرات من قبل)        // خبرة الانتقال من المستوى lv إلى lv+1
   G.levelReward = function (lv) { return 30 + 20 * lv; };                  // عملات عند الوصول للمستوى lv
 
   /* ---------- الإنجازات: كل إنجاز له درجات لا نهائية (الهدف يكبر والجائزة تكبر) ---------- */
@@ -123,10 +123,10 @@
   ['sell', 'sellEggs', 'sellMilk', 'sellMilk2', 'sellProd3'].forEach(function (name) {
     wrap(name, function () { return G.data.coins; }, function (r, a, c0) {
       var gain = G.data.coins - c0; if (gain <= 0) return;
-      G.stat('earned', gain); G.addXp(Math.floor(gain / 10)); G.checkAch();
+      G.stat('earned', gain); G.addXp(Math.floor(gain / 30)); G.checkAch();
     });
   });
-  wrap('buyChunk', null, function () { G.stat('lands'); G.addXp(40); G.checkAch(); });
+  wrap('buyChunk', null, function () { G.stat('lands'); G.addXp(60); G.checkAch(); });
   ['buyHen', 'buyGoat', 'buyCow', 'buyBuff', 'buySheep', 'buyOstrich'].forEach(function (name) {
     wrap(name, null, function () { G.stat('animals'); G.addXp(15); G.checkAch(); });
   });
@@ -169,12 +169,12 @@
     now = now || Date.now();
     var d = G.data, tr = d.truck;
     if (tr.st !== 'parked' || !(tr.value > 0)) return fail('ماكو عملات تستلمها');
-    var v = tr.value, xp = 10 + Math.floor(v / 12);
+    var v = tr.value, xp = 5 + Math.floor(v / 40);
     d.coins += v; G.stat('earned', v); G.stat('trips');
     tr.value = 0; tr.items = 0; tr.st = 'leave'; tr.t1 = now;
     G.emit('inv'); G.emit('truck');
     G.addXp(xp); G.checkAch();
-    return { ok: true, msg: 'استلمت ' + v + ' 🪙 من الشاحنة (+' + xp + ' خبرة)' };
+    return { ok: true, msg: '💰 +' + v + ' 🪙' };
   };
   G.setTruckAuto = function (v) { G.data.truck.auto = !!v; G.emit('truck'); };
   function truckTick(now) {

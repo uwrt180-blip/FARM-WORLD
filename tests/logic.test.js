@@ -2,7 +2,7 @@
 global.window = global;
 var store = {};
 global.localStorage = { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } };
-['config', 'save', 'state', 'progress', 'net'].forEach(function (f) { require('../js/' + f + '.js'); });
+['config', 'save', 'state', 'progress', 'factory', 'net'].forEach(function (f) { require('../js/' + f + '.js'); });
 var FW = global.FW, G = FW.Game, assert = require('assert');
 var T0 = 1000000, n = 0;
 function ok(c, m) { assert(c, m); n++; }
@@ -125,7 +125,7 @@ console.log('OK - ' + n + ' assertions passed');
   ok(d.level === 1 && d.xp === 0 && d.truck.st === 'idle', 'progress defaults');
   // مستويات لا نهائية
   var lv0 = d.level; G.addXp(5000000);
-  ok(d.level > 100 && d.xp < G.xpNeed(d.level), 'infinite levels: ' + d.level);
+  ok(d.level > 50 && d.xp < G.xpNeed(d.level), 'infinite levels: ' + d.level);
   ok(G.xpNeed(1000) > G.xpNeed(999), 'xp need keeps growing');
   // إنجاز يتكرر بدرجات أعلى
   G.reset(); G.load(T0); d = G.data; d.coins = 0;
