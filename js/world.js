@@ -530,11 +530,6 @@
   }
   function drawBankStuff() {
     var mx = MALL.x - 1, mz = MALL.z - 1, ex = MALL.x + MALL.w + 3, ez = MALL.z + MALL.d + 3, a = TRK0, b = TRK1, t, q, e;
-    poly(ctx, [px(mx, mz, 0), px(ex, mz, 0), px(ex, ez, 0), px(mx, ez, 0)], lg(ctx, px(mx, mz, 0)[1], px(ex, ez, 0)[1], '#909296', '#76787c'), '#b8b4a6', 3);
-    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; ctx.beginPath();
-    for (t = MALL.x + 1; t < MALL.x + MALL.w - .5; t += 1.4) { q = px(t, MALL.z + MALL.d + .9, 0); e = px(t, MALL.z + MALL.d + 2.7, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]); }
-    for (t = MALL.z + 1; t < MALL.z + MALL.d - .5; t += 1.4) { q = px(MALL.x + MALL.w + .9, t, 0); e = px(MALL.x + MALL.w + 2.7, t, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]); }
-    ctx.stroke();
     poly(ctx, [px(-20, -20.1, 0), px(-15, -20.1, 0), px(-15, -19.3, 0), px(-20, -19.3, 0)], '#a9a79d');
     poly(ctx, [px(-15, -20.5, 0), px(-6, -20.5, 0), px(-6, -19, 0), px(-15, -19, 0)], lg(ctx, px(-15, -20.5, 0)[1], px(-6, -19, 0)[1], '#d6d2c6', '#bdb9ac'), '#9a968a', 1.5);
     ln(ctx, px(-15, -19.08, 0), px(-6, -19.08, 0), '#e9d98c', 2);
@@ -680,8 +675,6 @@
 
   /* ---------- الناس: مشاة بملابس وأشكال متنوعة، يتوقفون عند الرصيف حتى تمر السيارة أو القطار ---------- */
   var WR = [
-    { p: [[10.5, 10.5], [10.5, -.5], [-20, -.5], [-20, -21.2], [-27, -21.2], [-27, -22.4]], mall: 1 },
-    { p: [[-.5, 10.5], [-.5, -20.5], [-27, -20.5], [-27, -22.4]], mall: 1 },
     { p: [[-.5, -.5], [10.5, -.5], [10.5, 10.5], [-.5, 10.5]], loop: 1 },
     { p: [[-.5, 20.5], [-.5, 10.5], [10.5, 10.5], [10.5, 20.5]] }   // ممنوع أي مسار داخل أرض بيت المزارع
   ], walkers = [], NOGO = { x0: .2, x1: 9.8, z0: .2, z1: 9.8 };
@@ -1213,12 +1206,7 @@
   function drawActor(c) { if (c.kind === 't') drawTruck(c); else if (c.kind === 'w') drawWalker(c); else if (c.kind === 'v') drawVeh(c); else if (c.kind === 'f') drawPerson(c); else drawCar(c); }
 
   /* ---------- المصانع والطاحونة ---------- */
-  var BLD = [
-    { x: -16, z: -31, w: 7, d: 6, h: 60, label: 'مصنع الأعلاف', wall: ['#e1dbc9', '#b9b29d', '#bdb7a4', '#938d7a'], roof: '#8a8f96', chim: [[1.4, 1.4], [3, 1.4]] },
-    { x: -6, z: -31, w: 8, d: 6, h: 52, label: 'مصنع الألبان', wall: ['#d5e5ee', '#a5bccb', '#abc0cf', '#7f96a6'], roof: '#9aa3ab', chim: [[2, 2]] },
-    { x: 5, z: -31, w: 6, d: 7, h: 66, label: 'مصنع التعليب', wall: ['#cf7753', '#9e4f36', '#aa5c3f', '#7c3b28'], roof: '#7d7f83', chim: [[1.2, 2], [2.6, 2]] },
-    { x: 23, z: -30, w: 4, d: 4, h: 42, label: 'مخزن الحبوب', wall: ['#e8d9a8', '#c4b27a', '#cdbb84', '#9d8c5c'], roof: '#a2573a', chim: [] }
-  ];
+  var BLD = [];   // فارغة: المكان جاهز لبناء المصانع الجديدة (كل مصنع = {x,z,w,d,h,label,wall,roof,chim})
   function bSprite(B) {
     var w = B.w, d = B.d, Hh = B.h, Wd = (w + d) * HW + 40, Ht = (w + d) * HH + Hh + 110, Ox = d * HW + 20, Oy = Hh + 90, chim = [];
     var c = mk(Wd, Ht, function (g) {
@@ -1341,8 +1329,6 @@
     var RR2 = RZ2(); if (RR2) n.push({ k: 'pen2', x: RR2.ox, z: RR2.oz, s: RR2.ox + RR2.oz + 10, big: true });
     n.push({ k: 'station', x: -14, z: -20, s: -33, big: true });
     BLD.forEach(function (B) { n.push({ k: 'bld', x: B.x, z: B.z, def: B, s: B.x + B.z + B.w + B.d - .5, big: true }); });
-    n.push({ k: 'mill', x: 16, z: -29, s: 16 - 29, big: true });
-    n.push({ k: 'mall', x: MALL.x, z: MALL.z, s: MALL.x + MALL.z + MALL.w + MALL.d - .5, big: true });
     for (z = -1; z <= 1; z++) for (x = -1; x <= 1; x++) {
       if (d.chunks.indexOf(Grid.ckey(x, z)) >= 0) continue;
       c = G.canBuyChunk(x, z); n.push({ k: 'sign', x: x * 11 + 5, z: z * 11 + 5, buy: !!c.adjacent, price: G.landPrice(), s: x * 11 + z * 11 + 10 });
@@ -1482,7 +1468,7 @@
     for (i = 0; i < 3; i++) { spr['s' + i] = soil(i, false); spr['w' + i] = soil(i, true); }
     FW.CROP_ORDER.forEach(function (id) { for (var s = 0; s < 5; s++) for (var v = 0; v < 2; v++) spr['c' + id + s + v] = crop(id, s, v); });
     for (i = 0; i < 4; i++) spr['t' + i] = tree(i);
-    spr.house = houseSprite(); spr.path = pathTile(); spr.mall = mallSprite(); BLD.forEach(bSprite); initVeh(); initWalkers();
+    spr.house = houseSprite(); spr.path = pathTile(); BLD.forEach(bSprite); initVeh(); initWalkers();
     for (i = 0; i < 3; i++) spr['r' + i] = road(i);
     while (c < 140) { x = RV0 + r() * (RV1 - RV0); z = RV0 + r() * (RV1 - RV0); if (x < LD0 - 1 || x > LD1 + 1 || z < LD0 - 1 || z > LD1 + 1) { var q = px(x, z, 0); ripples.push({ x: q[0], y: q[1], p: r() * 6.28, l: 8 + r() * 14 }); c++; } }
     for (z = -46; z <= 56; z++) for (x = -46; x <= 56; x++) {
