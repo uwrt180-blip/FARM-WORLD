@@ -39,7 +39,7 @@
       G.setAuto(!G.data.auto);
       UI.toast(G.data.auto ? '🧑‍🌾 المزارع يعمل الآن بنفسه' : '🧑‍🌾 المزارع توقف ورجع للبيت');
     });
-    $('btnShop').addEventListener('click', function () { UI.openShop('seeds'); });
+    $('shopbtn').addEventListener('click', function () { UI.openShop('seeds'); });
     $('btnMenu').addEventListener('click', UI.openMenu);
     $('modalClose').addEventListener('click', UI.closeModal);
     $('modal').addEventListener('click', function (e) { if (e.target.id === 'modal') UI.closeModal(); });

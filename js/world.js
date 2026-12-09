@@ -5,7 +5,8 @@
   var LD0 = -11, LD1 = 21, RV0 = -16, RV1 = 26, BK0 = -70, BK1 = 80, badges = [], hits = [], bankTrees = [];
   var X0 = C.MIN, X1 = C.MAX + 1, OX = 34, OY = 2, SW = 68, SH = 37;
   var CW = 2200, CH = 1130, COX = 1100, COY = 412;
-  var cv, ctx, dpr = 1, VW = 1, VH = 1, cam = { x: 5, z: 5 }, zoom = .6, cursor = null;
+  var cv, ctx, dpr = 1, VW = 1, VH = 1, cam = { x: 5, z: 5 }, zoom = .6, zoomed = false, cursor = null;
+  function fitView() { zoom = clamp(Math.min(VW / 780, (VH - 120) / 560), .36, 1.1); }   // يناسب الشاشة الطولية والعرضية
   var cache = null, objs = [], needObjs = true, needCache = true, parts = [], spr = {}, ripples = [], clouds = [], time = 0, last = 0;
   var World = FW.World = {};
   var TRK0 = -18.5, TRK1 = 28.5, TL = TRK1 - TRK0, MALL = { x: -31, z: -30, w: 8, d: 7 }, LOT = { x0: -19, x1: 30, z0: -33, z1: -21.6 };   // سكة القطار خلف النهر + مكان المول
@@ -1790,6 +1791,7 @@
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2.5); VW = cv.clientWidth || 1; VH = cv.clientHeight || 1;
     cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
+    if (!zoomed) fitView();
   }
   World.init = function (canvas) {
     var i, r = rng(4242), x, z, c = 0;
@@ -1817,12 +1819,12 @@
     });
     [[46.5, 1], [-34, -1]].forEach(function (e) { for (i = 0; i < 4; i++) { roadTree(e[0] + e[1] * (i % 2) * 1.8, 8.4 + i * 1.7); roadTree(e[0] + e[1] * 3.4, 9 + i * 1.5); } });
     for (i = 0; i < 4; i++) clouds.push({ x: RV0 + r() * 50, z: RV0 + r() * 50, s: .6 + r() * .6 });
-    zoom = clamp(VW / 780, .42, 1.1); cam.x = 5; cam.z = 6;
+    fitView(); cam.x = 5; cam.z = 6;
     last = Date.now();
   };
   World.getZoom = function () { return zoom; };
   World.camTo = function (x, z) { cam.x = x; cam.z = z; };
-  World.setZoom = function (z) { zoom = clamp(z, .32, 2.4); };
+  World.setZoom = function (z) { zoomed = true; zoom = clamp(z, .32, 2.4); };
   World.setCursor = function (x, z) { cursor = { x: x, z: z }; };
   World.panBy = function (dx, dz) { cam.x = clamp(cam.x + dx, -20, 32); cam.z = clamp(cam.z + dz, -34, 52); };
   World.groundPoint = function (cx, cy) {
