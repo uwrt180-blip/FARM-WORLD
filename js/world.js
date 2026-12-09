@@ -340,8 +340,17 @@
     if (side === 2) return { x: TRK1 - t, z: TRK1, ax: 'x', dir: -1 };
     return { x: TRK0, z: TRK1 - t, ax: 'z', dir: -1 };
   }
+  var STOP_U = 11, VMAX = 2.2, ACC = 1.2, DWELL = 7, tr = { u: 150, v: VMAX, st: 'go', t: 0 };
+  function stepTrain(dt) {
+    var L4 = 4 * TL, d;
+    if (tr.st === 'dwell') { tr.t -= dt; if (tr.t <= 0) { tr.st = 'go'; tr.u += .06; } return; }
+    d = (((STOP_U - tr.u) % L4) + L4) % L4;
+    tr.v = Math.min(VMAX, tr.v + ACC * dt, Math.sqrt(2 * ACC * d) + .25);
+    if (d - tr.v * dt <= .03) { tr.u = STOP_U; tr.v = 0; tr.st = 'dwell'; tr.t = DWELL; return; }
+    tr.u += tr.v * dt;
+  }
   function trainCars() {
-    var u = time * 2.2, out = [], i, c;
+    var u = tr.u, out = [], i, c;
     for (i = 0; i < 6; i++) { c = trainPos(u - i * 1.8); c.i = i; c.s = c.x + c.z; out.push(c); }
     return out.sort(function (a, b) { return a.s - b.s; });
   }
@@ -365,6 +374,18 @@
       ctx.globalAlpha = 1;
     }
   }
+  function drawStation() {
+    var x0 = -14, x1 = -7, z0 = -20.3, z1 = -19.3, h = 52, k, a;
+    ctx.fillStyle = 'rgba(0,0,0,.14)'; poly(ctx, [px(x0, z0, 0), px(x1, z0, 0), px(x1, z1, 0), px(x0, z1, 0)], 'rgba(0,0,0,.14)');
+    [x0 + .3, x1 - .3].forEach(function (x) { [z0 + .2, z1 - .2].forEach(function (z) { ln(ctx, px(x, z, 0), px(x, z, h), '#6b5a44', 3); }); });
+    for (k = 0; k < 3; k++) ln(ctx, px(x0 + 1.2 + k * 1.9, z1 - .35, 0), px(x0 + 1.2 + k * 1.9 + .9, z1 - .35, 0), '#7a5530', 3);
+    poly(ctx, [px(x0, z1, h + 5), px(x1, z1, h + 5), px(x1, z1, h), px(x0, z1, h)], '#b3412d', 'rgba(0,0,0,.3)', 1);
+    poly(ctx, [px(x1, z1, h + 5), px(x1, z0, h + 5), px(x1, z0, h), px(x1, z1, h)], '#8c2f20', 'rgba(0,0,0,.3)', 1);
+    poly(ctx, [px(x0, z0, h + 5), px(x1, z0, h + 5), px(x1, z1, h + 5), px(x0, z1, h + 5)], '#d8d2c0', 'rgba(0,0,0,.25)', 1);
+    poly(ctx, [px(x0 + .8, z1, h + 5 + 14), px(x1 - .8, z1, h + 5 + 14), px(x1 - .8, z1, h + 5), px(x0 + .8, z1, h + 5)], '#1f5d3a', '#e9d28a', 1.5);
+    a = px(x0 + .8, z1, h + 19);
+    ctx.save(); ctx.translate(a[0], a[1]); ctx.transform(1, .5, 0, 1, 0, 0); ctx.fillStyle = '#ffe9a0'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('محطة القطار', (x1 - x0 - 1.6) * HW / 2, 7); ctx.restore();
+  }
   function drawBankStuff() {
     var mx = MALL.x - 1, mz = MALL.z - 1, ex = MALL.x + MALL.w + 3, ez = MALL.z + MALL.d + 3, a = TRK0, b = TRK1, t, q, e;
     poly(ctx, [px(mx, mz, 0), px(ex, mz, 0), px(ex, ez, 0), px(mx, ez, 0)], lg(ctx, px(mx, mz, 0)[1], px(ex, ez, 0)[1], '#909296', '#76787c'), '#b8b4a6', 3);
@@ -372,6 +393,9 @@
     for (t = MALL.x + 1; t < MALL.x + MALL.w - .5; t += 1.4) { q = px(t, MALL.z + MALL.d + .9, 0); e = px(t, MALL.z + MALL.d + 2.7, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]); }
     for (t = MALL.z + 1; t < MALL.z + MALL.d - .5; t += 1.4) { q = px(MALL.x + MALL.w + .9, t, 0); e = px(MALL.x + MALL.w + 2.7, t, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]); }
     ctx.stroke();
+    poly(ctx, [px(-20, -20.1, 0), px(-15, -20.1, 0), px(-15, -19.3, 0), px(-20, -19.3, 0)], '#a9a79d');
+    poly(ctx, [px(-15, -20.5, 0), px(-6, -20.5, 0), px(-6, -19, 0), px(-15, -19, 0)], lg(ctx, px(-15, -20.5, 0)[1], px(-6, -19, 0)[1], '#d6d2c6', '#bdb9ac'), '#9a968a', 1.5);
+    ln(ctx, px(-15, -19.08, 0), px(-6, -19.08, 0), '#e9d98c', 2);
     poly(ctx, sq(a, b), null, '#a79f8a', 24);
     ctx.strokeStyle = '#5a4630'; ctx.lineWidth = 3; ctx.beginPath();
     for (t = a; t <= b; t += .55) {
@@ -435,6 +459,7 @@
       if (r < .075) { k = hash(z, x); n.push({ k: 'tree', x: x, z: z, v: k < .3 ? 1 : k < .6 ? 0 : k < .78 ? 2 : 3, s: x + z }); }
     }
     n.push({ k: 'house', x: HS.x, z: HS.z, s: hs });
+    n.push({ k: 'station', x: -14, z: -20, s: -33 });
     n.push({ k: 'mall', x: MALL.x, z: MALL.z, s: MALL.x + MALL.z + MALL.w + MALL.d - .5 });
     for (z = -1; z <= 1; z++) for (x = -1; x <= 1; x++) {
       if (d.chunks.indexOf(Grid.ckey(x, z)) >= 0) continue;
@@ -539,6 +564,7 @@
     } else if (o.k === 'tree') {
       q = px(o.x + .5, o.z + .5, ELEV); k = Math.sin(time * 1.1 + o.x * .9 + o.z) * .018;
       ctx.save(); ctx.translate(q[0], q[1]); ctx.transform(1, 0, k, 1, 0, 0); var sc = o.sc || 1; ctx.drawImage(spr['t' + o.v], -55 * sc, -122 * sc, 110 * sc, 140 * sc); ctx.restore();
+    } else if (o.k === 'station') { drawStation();
     } else if (o.k === 'mall') { q = px(o.x, o.z, 0); ctx.drawImage(spr.mall, q[0] - 250, q[1] - 200, 520, 470);
     } else if (o.k === 'house') { q = px(o.x, o.z, ELEV); ctx.drawImage(spr.house, q[0] - 150, q[1] - 232, 300, 370); }
     else sign(o);
@@ -601,7 +627,7 @@
   World.render = function () {
     if (!ctx) return;
     var now = Date.now(), dt = Math.min(.05, (now - last) / 1000 || .016), i, o, q, k, cs, W2, H2, L, Rr, Tp, Bt;
-    last = now; time += dt;
+    last = now; time += dt; stepTrain(dt);
     if (cv.clientWidth !== VW || cv.clientHeight !== VH) resize();
     if (needCache) { buildCache(); needCache = false; }
     if (needObjs) { rebuild(); needObjs = false; }
@@ -620,7 +646,7 @@
       o = objs[i];
       while (j < cars.length && cars[j].s <= o.s) drawCar(cars[j++]);
       q = px(o.x, o.z, 0);
-      if (o.k !== 'mall' && (q[0] < L || q[0] > Rr || q[1] < Tp || q[1] > Bt + 60)) continue;
+      if (o.k !== 'mall' && o.k !== 'station' && (q[0] < L || q[0] > Rr || q[1] < Tp || q[1] > Bt + 60)) continue;
       drawObj(o, now);
     }
     while (j < cars.length) drawCar(cars[j++]);
