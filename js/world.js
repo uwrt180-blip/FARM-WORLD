@@ -352,8 +352,10 @@
   function trainCars() {
     var u = tr.u, out = [], i, c;
     for (i = 0; i < 6; i++) { c = trainPos(u - i * 1.8); c.i = i; c.s = c.x + c.z; out.push(c); }
-    out = out.concat(roadCars());
+    trainPts = out.slice();
+    out = out.concat(VEH);
     walkers.forEach(function (w) { if (!w.hid) out.push(w); });
+    out.push(FARMER);
     return out.sort(function (a, b) { return a.s - b.s; });
   }
   function drawCar(c) {
@@ -411,7 +413,7 @@
   }
 
 
-  /* ---------- الشارع العريض بدل النهر + السيارات ---------- */
+  /* ---------- الشارع العريض + السيارات (تتوقف للمشاة وتحافظ على مسافة) ---------- */
   function sqPos(u, a, b) {
     var T = b - a, L4 = 4 * T, side, t;
     u = ((u % L4) + L4) % L4; side = Math.floor(u / T); t = u - side * T;
@@ -420,83 +422,413 @@
     if (side === 2) return { x: b - t, z: b, ax: 'x', dir: -1 };
     return { x: a, z: b - t, ax: 'z', dir: -1 };
   }
-  var CARCOL = ['#d94b3a', '#2f6ea5', '#f0c53a', '#3f9a5a', '#e8e8e8', '#7a4aa0', '#e07b2a', '#2b2b2b'];
-  function roadCars() {
-    var out = [], i, c, ccw, a, b, L, u, k;
-    for (i = 0; i < 12; i++) {
-      ccw = i % 2; k = i >> 1; a = ccw ? -12.3 : -14.7; b = ccw ? 22.3 : 24.7; L = 4 * (b - a);
-      u = k * L / 6 + time * (ccw ? 2.1 : 2.6);
-      c = ccw ? sqPos(L - (u % L), a, b) : sqPos(u, a, b);
-      if (ccw) c.dir = -c.dir;
-      c.kind = 'v'; c.big = i % 5 === 4; c.col = c.big ? '#f4f1e6' : CARCOL[(i * 3 + k) % CARCOL.length]; c.s = c.x + c.z;
-      out.push(c);
+  function mod(a, n) { return ((a % n) + n) % n; }
+  var CARCOL = ['#c8372d', '#2f5f9a', '#e9e9e6', '#3a7d52', '#8e9399', '#2b2f36', '#d9822b', '#6b3f8c', '#b9a47a'];
+  var VT = {   // l: نصف الطول، w: نصف العرض، bh: ارتفاع الهيكل، ch: ارتفاع المقصورة، cab: مدى المقصورة (نسبة للأمام)
+    sedan:  { l: .64, w: .27, bh: 8,  ch: 6.5, cab: [-.5, .3] },
+    hatch:  { l: .56, w: .27, bh: 8,  ch: 7,   cab: [-.75, .4] },
+    suv:    { l: .64, w: .3,  bh: 9,  ch: 8,   cab: [-.75, .5] },
+    pickup: { l: .72, w: .29, bh: 9,  ch: 7,   cab: [.0, .62] },
+    taxi:   { l: .64, w: .27, bh: 8,  ch: 6.5, cab: [-.5, .3] },
+    bus:    { l: 1.0, w: .31, bh: 24, ch: 0,   cab: null }
+  };
+  var LANE = [{ a: -14.7, b: 24.7, ccw: 0, vmax: 2.5 }, { a: -12.3, b: 22.3, ccw: 1, vmax: 2.2 }];
+  var VEH = [], trainPts = [];
+  var ZONES = [   // ممرات المشاة: مشاة الطريق للسيارات + مشاة السكة للقطار
+    { kind: 'road', x0: -15.9, x1: -11.1, z0: -1.25, z1: .25, cx: -13.5, cz: -.5, p: function (l) { return 3 * (l.b - l.a) + l.b + .5; } },
+    { kind: 'road', x0: -1.25, x1: .25, z0: -15.9, z1: -11.1, cx: -.5, cz: -13.5, p: function (l) { return -.5 - l.a; } },
+    { kind: 'rail', x0: -19.3, x1: -17.7, z0: -1.25, z1: .25, cx: -18.5, cz: -.5 },
+    { kind: 'rail', x0: -1.25, x1: .25, z0: -19.3, z1: -17.7, cx: -.5, cz: -18.5 }
+  ];
+  function laneL(l) { return 4 * (l.b - l.a); }
+  function zoneHas(Z, x, z) { return x >= Z.x0 && x <= Z.x1 && z >= Z.z0 && z <= Z.z1; }
+  function aheadTo(c, Z) {       // المسافة من السيارة إلى ممر المشاة على مسارها (موجبة = قبل الممر)
+    var l = LANE[c.lane], L = laneL(l), p = Z.p(l), uc = l.ccw ? mod(L - p, L) : mod(p, L);
+    return mod(uc - c.u, L);
+  }
+  function zoneClear(Z) {
+    var i, c, a, L;
+    if (Z.kind === 'rail') { for (i = 0; i < trainPts.length; i++) if (Math.hypot(trainPts[i].x - Z.cx, trainPts[i].z - Z.cz) < 7.5) return false; return true; }
+    for (i = 0; i < VEH.length; i++) { c = VEH[i]; a = aheadTo(c, Z); L = laneL(LANE[c.lane]); if (a < 5.8 || a > L - 1.9) return false; }
+    return true;
+  }
+  function initVeh() {
+    var r = rng(91), types = [['bus', 'sedan', 'suv', 'taxi', 'hatch', 'pickup'], ['sedan', 'hatch', 'pickup', 'taxi', 'suv', 'bus']], i, k, l, t, c;
+    VEH = [];
+    for (l = 0; l < 2; l++) for (k = 0; k < 6; k++) {
+      t = types[l][k]; c = { lane: l, u: k * laneL(LANE[l]) / 6 + r() * 6, v: LANE[l].vmax, type: t, vmax: LANE[l].vmax * (.88 + r() * .22), kind: 'v', brk: false };
+      c.col = t === 'bus' ? '#f2f0e8' : t === 'taxi' ? '#f0c53a' : CARCOL[Math.floor(r() * CARCOL.length)];
+      VEH.push(c);
     }
-    return out;
+    stepVeh(0);
+  }
+  function stepVeh(dt) {
+    var i, j, c, o, l, L, T, vt, g, a, z, p, stopAt;
+    for (i = 0; i < VEH.length; i++) {
+      c = VEH[i]; l = LANE[c.lane]; L = laneL(l); T = VT[c.type]; vt = c.vmax;
+      for (j = 0; j < VEH.length; j++) {            // إبقاء مسافة أمان عن السيارة التي أمامي
+        o = VEH[j]; if (o === c || o.lane !== c.lane) continue;
+        g = mod(o.u - c.u, L) - T.l - VT[o.type].l - .4;
+        if (g < 2.4) vt = Math.min(vt, Math.max(0, g * 1.2));
+      }
+      for (j = 0; j < 2; j++) {                     // التوقف قبل ممر مشاة فيه شخص
+        z = ZONES[j]; if (!z.busy) continue;
+        a = aheadTo(c, z); stopAt = T.l + .75 + .45;
+        if (a > stopAt - .35 && a < 5.5) vt = Math.min(vt, Math.max(0, (a - stopAt) * 1.4));
+      }
+      c.brk = c.v > vt + .05;
+      c.v = c.v > vt ? Math.max(vt, c.v - 4.2 * dt) : Math.min(vt, c.v + 1.5 * dt);
+      c.u = mod(c.u + c.v * dt, L);
+      if (l.ccw) { p = sqPos(L - c.u, l.a, l.b); p.dir = -p.dir; } else p = sqPos(c.u, l.a, l.b);
+      c.x = p.x; c.z = p.z; c.ax = p.ax; c.dir = p.dir; c.s = c.x + c.z;
+    }
+  }
+  function bx(x0, x1, z0, z1, h0, h1, top, zc, xc, H) {
+    H = H || 0;
+    poly(ctx, [px(x0, z1, H + h1), px(x1, z1, H + h1), px(x1, z1, H + h0), px(x0, z1, H + h0)], zc, 'rgba(0,0,0,.28)', .8);
+    poly(ctx, [px(x1, z1, H + h1), px(x1, z0, H + h1), px(x1, z0, H + h0), px(x1, z1, H + h0)], xc, 'rgba(0,0,0,.28)', .8);
+    poly(ctx, [px(x0, z0, H + h1), px(x1, z0, H + h1), px(x1, z1, H + h1), px(x0, z1, H + h1)], top, 'rgba(0,0,0,.22)', .8);
+  }
+  function shade(col, k) {   // تفتيح/تغميق لون #rrggbb
+    var n = parseInt(col.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    r = clamp(Math.round(r * k), 0, 255); g = clamp(Math.round(g * k), 0, 255); b = clamp(Math.round(b * k), 0, 255);
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
   }
   function drawVeh(c) {
-    var L = c.big ? .95 : .62, Wd = .3, h = c.big ? 26 : 15, b = 2.5, hw = c.big ? 14 : 8,
-        x0 = c.ax === 'x' ? c.x - L : c.x - Wd, x1 = c.ax === 'x' ? c.x + L : c.x + Wd,
-        z0 = c.ax === 'z' ? c.z - L : c.z - Wd, z1 = c.ax === 'z' ? c.z + L : c.z + Wd;
-    poly(ctx, [px(x0 + .1, z1 + .1, 0), px(x1 + .1, z1 + .1, 0), px(x1 + .1, z0 + .1, 0), px(x0 + .1, z0 + .1, 0)], 'rgba(0,0,0,.22)');
-    poly(ctx, [px(x0, z1, h), px(x1, z1, h), px(x1, z1, b), px(x0, z1, b)], c.col, 'rgba(0,0,0,.35)', .8);
-    poly(ctx, [px(x1, z1, h), px(x1, z0, h), px(x1, z0, b), px(x1, z1, b)], c.col, 'rgba(0,0,0,.35)', .8);
-    poly(ctx, [px(x1, z1, h), px(x1, z0, h), px(x1, z0, b), px(x1, z1, b)], 'rgba(0,0,0,.28)');
-    poly(ctx, [px(x0, z0, h), px(x1, z0, h), px(x1, z1, h), px(x0, z1, h)], c.col, 'rgba(0,0,0,.3)', .8);
-    poly(ctx, [px(x0, z0, h), px(x1, z0, h), px(x1, z1, h), px(x0, z1, h)], 'rgba(255,255,255,.2)');
-    poly(ctx, [px(x0 + .12, z1, h - 2), px(x1 - .12, z1, h - 2), px(x1 - .12, z1, h - hw), px(x0 + .12, z1, h - hw)], '#26384a');
-    poly(ctx, [px(x1, z1 - .12, h - 2), px(x1, z0 + .12, h - 2), px(x1, z0 + .12, h - hw), px(x1, z1 - .12, h - hw)], '#1c2b3a');
+    var T = VT[c.type], hl = T.l, hw = T.w, ax = c.ax, d = c.dir, bh = T.bh, col = c.col, bus = c.type === 'bus', sd, ed, k, f0, f1, s0, s1, ch = T.ch, e, wpos, q;
+    function wp(s, a, h) { return ax === 'x' ? px(c.x + s, c.z + a, h) : px(c.x + a, c.z + s, h); }
+    function quad(pts, fill, st, lw) { poly(ctx, pts, fill, st || null, lw || 0); }
+    // ظل
+    quad([wp(-hl - .1, -hw - .05, 0), wp(hl + .1, -hw - .05, 0), wp(hl + .1, hw + .1, 0), wp(-hl - .1, hw + .1, 0)], 'rgba(0,0,0,.26)');
+    // الهيكل
+    quad([wp(-hl, hw, bh), wp(hl, hw, bh), wp(hl, hw, 3), wp(-hl, hw, 3)], shade(col, .9), 'rgba(0,0,0,.35)', .7);          // الجانب الظاهر
+    quad([wp(hl, hw, bh), wp(hl, -hw, bh), wp(hl, -hw, 3), wp(hl, hw, 3)], shade(col, .68), 'rgba(0,0,0,.35)', .7);         // الطرف الظاهر
+    if (c.type === 'pickup') {                                                                                                // صندوق الحمولة
+      quad([wp(-hl, -hw, bh), wp(hl * .0, -hw, bh), wp(hl * .0, hw, bh), wp(-hl, hw, bh)], '#2d2f33', 'rgba(0,0,0,.4)', .6);
+    } else quad([wp(-hl, -hw, bh), wp(hl, -hw, bh), wp(hl, hw, bh), wp(-hl, hw, bh)], shade(col, 1.12), 'rgba(0,0,0,.25)', .7);
+    ln(ctx, wp(-hl + .05, hw, bh - 1.2), wp(hl - .05, hw, bh - 1.2), 'rgba(255,255,255,.28)', 1);                            // لمعة
+    if (bus) {                                                                                                                 // نوافذ الحافلة وشريط ملوّن
+      ln(ctx, wp(-hl, hw, 9), wp(hl, hw, 9), '#2f6ea5', 3);
+      for (k = 0; k < 6; k++) { s0 = -hl + .1 + k * (2 * hl - .2) / 6; quad([wp(s0, hw, 21), wp(s0 + .22, hw, 21), wp(s0 + .22, hw, 12), wp(s0, hw, 12)], '#22384c'); }
+      quad([wp(hl, hw - .04, 21), wp(hl, -hw + .04, 21), wp(hl, -hw + .04, 11), wp(hl, hw - .04, 11)], '#1b2b3b');
+      bx(-.3, .3, -.15, .15, 0, 2.5, '#d8d6cc', '#bdbbb0', '#a9a79c', bh);
+    } else {
+      f0 = T.cab[0]; f1 = T.cab[1]; s0 = d > 0 ? f0 * hl : -f1 * hl; s1 = d > 0 ? f1 * hl : -f0 * hl;          // المقصورة
+      e = .14 * hl; var ci = hw * .84;
+      quad([wp(s0 + e, ci, bh + ch), wp(s1 - e, ci, bh + ch), wp(s1, ci, bh), wp(s0, ci, bh)], '#27394b', 'rgba(0,0,0,.4)', .7);          // زجاج جانبي
+      quad([wp(s1 - e, ci, bh + ch), wp(s1 - e, -ci, bh + ch), wp(s1, -ci, bh), wp(s1, ci, bh)], '#1c2b3a', 'rgba(0,0,0,.4)', .7);        // زجاج أمامي/خلفي
+      quad([wp(s0 + e, -ci, bh + ch), wp(s1 - e, -ci, bh + ch), wp(s1 - e, ci, bh + ch), wp(s0 + e, ci, bh + ch)], shade(col, 1.08), 'rgba(0,0,0,.3)', .7);   // السقف
+      ln(ctx, wp((s0 + s1) / 2 + e * .1, ci, bh + ch), wp((s0 + s1) / 2 - e * .1, ci, bh), shade(col, .85), 1.6);                       // عمود الباب
+      if (c.type === 'taxi') bx(-.08, .08, -.1, .1, 0, 3, '#fff3b0', '#f0d86a', '#cfb54a', bh + ch);
+      ln(ctx, wp(s0 * .5 + s1 * .5 + .05, hw, bh - 1), wp(s0 * .5 + s1 * .5 + .05, hw, 4.2), 'rgba(0,0,0,.25)', .8);                    // خط الباب
+    }
+    // الأضواء على الطرف الظاهر
+    var head = d > 0;
+    [-1, 1].forEach(function (sgn) {
+      var a = sgn * hw * .62;
+      quad([wp(hl, a - .05, bh - 1), wp(hl, a + .05, bh - 1), wp(hl, a + .05, bh - 3.2), wp(hl, a - .05, bh - 3.2)], head ? '#fff6c8' : (c.brk ? '#ff2a1c' : '#b3261e'));
+    });
+    // العجلات
+    [-.58, .58].forEach(function (f) {
+      q = wp(f * hl, hw, 3.4);
+      ctx.fillStyle = '#16181b'; ctx.beginPath(); ctx.ellipse(q[0], q[1], 3.5, 3.2, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#a5a9ae'; ctx.beginPath(); ctx.ellipse(q[0], q[1], 1.5, 1.4, 0, 0, 7); ctx.fill();
+    });
   }
 
-  /* ---------- الناس ---------- */
+  /* ---------- الناس: مشاة بملابس وأشكال متنوعة، يتوقفون عند الرصيف حتى تمر السيارة أو القطار ---------- */
   var WR = [
     { p: [[10.5, 10.5], [10.5, -.5], [-20, -.5], [-20, -21.2], [-27, -21.2], [-27, -22.4]], mall: 1 },
     { p: [[-.5, 10.5], [-.5, -20.5], [-27, -20.5], [-27, -22.4]], mall: 1 },
     { p: [[-.5, -.5], [10.5, -.5], [10.5, 10.5], [-.5, 10.5]], loop: 1 },
-    { p: [[5, 7.6], [5, 10.5], [10.5, 10.5]] },
-    { p: [[-.5, 20.5], [-.5, 10.5], [10.5, 10.5], [10.5, 20.5]] }
-  ], walkers = [], SKIN = ['#e0b48a', '#c98f62', '#f1c9a0'], WCOL = ['#d94b3a', '#2f6ea5', '#f0c53a', '#3f9a5a', '#7a4aa0', '#e07b2a', '#e8e8e8', '#c2417a'];
+    { p: [[-.5, 20.5], [-.5, 10.5], [10.5, 10.5], [10.5, 20.5]] }   // ممنوع أي مسار داخل أرض بيت المزارع
+  ], walkers = [], NOGO = { x0: .2, x1: 9.8, z0: .2, z1: 9.8 };
+  var SKIN = ['#e3b78f', '#c58d62', '#f0c9a2', '#a8714a', '#d9a577'], HAIR = ['#1f1a17', '#2e231b', '#3d2c20', '#14110f', '#5a4636'];
+  var PEOPLE = [   // نوع الشخص: لباس طويل (ثوب/عباءة) أو عادي
+    { t: 'thobe', cl: ['#f1ede2', '#e4dfd0'], head: 'ghutra', gh: '#f7f5ef' },
+    { t: 'woman', cl: ['#25262b', '#1b1c20'], head: 'hijab', sc: '#2b2c31' },
+    { t: 'casual', cl: ['#3f6aa5', '#2d4f82'], pants: '#2f3a4f', head: 'hair' },
+    { t: 'boy', cl: ['#d9a23a', '#b98324'], pants: '#3b4a63', head: 'hair', k: 1 },
+    { t: 'woman', cl: ['#7a3b52', '#5f2b3f'], head: 'hijab', sc: '#d8c7cf' },
+    { t: 'thobe', cl: ['#b8b2a2', '#a39d8c'], head: 'ghutra', gh: '#c9362f' },
+    { t: 'girl', cl: ['#c7507a', '#a63c61'], head: 'hijab', sc: '#f2e3ea', k: 1 },
+    { t: 'casual', cl: ['#4c8a5a', '#386e45'], pants: '#3a3a3f', head: 'hair' },
+    { t: 'woman', cl: ['#2f5c7e', '#234862'], head: 'hijab', sc: '#e9edf0' },
+    { t: 'casual', cl: ['#a8433a', '#8a332b'], pants: '#40434d', head: 'cap' },
+    { t: 'boy', cl: ['#5a8fd0', '#436fa8'], pants: '#2e3340', head: 'cap', k: 1 },
+    { t: 'thobe', cl: ['#ece6d6', '#d9d2bf'], head: 'ghutra', gh: '#f7f5ef' },
+    { t: 'casual', cl: ['#8d6bb0', '#6f5192'], pants: '#2b2d36', head: 'hair' }
+  ];
+  function rLen(R) { var j, n = R.p.length, a, b; R.cum = [0]; R.len = 0; for (j = 1; j < n; j++) { R.len += Math.abs(R.p[j][0] - R.p[j - 1][0]) + Math.abs(R.p[j][1] - R.p[j - 1][1]); R.cum.push(R.len); } if (R.loop) R.len += Math.abs(R.p[0][0] - R.p[n - 1][0]) + Math.abs(R.p[0][1] - R.p[n - 1][1]); }
   function initWalkers() {
-    var r = rng(55), defs = [[0, 3], [1, 3], [2, 4], [3, 2], [4, 3]], i, k, R, w, j, len;
-    WR.forEach(function (R) { R.len = 0; R.cum = [0]; for (j = 1; j < R.p.length; j++) { R.len += Math.abs(R.p[j][0] - R.p[j - 1][0]) + Math.abs(R.p[j][1] - R.p[j - 1][1]); R.cum.push(R.len); } if (R.loop) { R.len += Math.abs(R.p[0][0] - R.p[R.p.length - 1][0]) + Math.abs(R.p[0][1] - R.p[R.p.length - 1][1]); } });
+    var r = rng(55), defs = [[0, 3], [1, 3], [2, 4], [3, 3]], i = 0, k, R, w, P;
+    WR.forEach(rLen); walkers = [];
     defs.forEach(function (d) {
       for (k = 0; k < d[1]; k++) {
-        R = WR[d[0]];
-        walkers.push({ r: R, d: r() * R.len, s: 0, dir: R.loop ? (k % 2 ? 1 : -1) : (r() > .5 ? 1 : -1), v: .45 + r() * .35, dw: 0, c: WCOL[Math.floor(r() * WCOL.length)], hc: r() > .5 ? '#3a2a1c' : '#1f1f1f', sk: SKIN[Math.floor(r() * 3)], ph: r() * 6, kind: 'w', x: 0, z: 0, h: 0, hid: false });
+        R = WR[d[0]]; P = PEOPLE[i++ % PEOPLE.length];
+        walkers.push({ r: R, d: r() * R.len, s: 0, dir: R.loop ? (k % 2 ? 1 : -1) : (r() > .5 ? 1 : -1), v: (P.k ? .55 : .5) + r() * .3, dw: 0, P: P, sk: SKIN[Math.floor(r() * SKIN.length)], hc: HAIR[Math.floor(r() * HAIR.length)], ph: r() * 6, kind: 'w', x: 0, z: 0, h: 0, hid: false, walk: false, fx: 1, front: true });
       }
     });
+    stepWalkers(0);
   }
-  function wPos(w) {
-    var R = w.r, s = w.d, P = R.p, n = P.length, j, a, b, d, t;
-    for (j = 0; j < (R.loop ? n : n - 1); j++) {
+  function wPosAt(R, s) {
+    var P = R.p, n = P.length, j, a, b, d, t, last = R.loop ? n : n - 1;
+    for (j = 0; j < last; j++) {
       a = P[j]; b = P[(j + 1) % n]; d = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
-      if (s <= (R.cum[j] || 0) + d || j === (R.loop ? n : n - 1) - 1) { t = Math.max(0, Math.min(1, (s - (R.cum[j] || 0)) / d)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+      if (s <= R.cum[j] + d || j === last - 1) { t = Math.max(0, Math.min(1, (s - R.cum[j]) / d)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
     }
     return P[0];
   }
   function stepWalkers(dt) {
+    var i, Z, w, R, nd, np, q, e, blocked, dx, dy, moved;
+    for (i = 0; i < ZONES.length; i++) { Z = ZONES[i]; Z.busy = walkers.some(function (v) { return !v.hid && zoneHas(Z, v.x, v.z); }); }
     walkers.forEach(function (w) {
-      var R = w.r, q, e;
-      if (w.dw > 0) { w.dw -= dt; if (w.dw <= 0) w.hid = false; }
+      R = w.r; blocked = false; moved = false;
+      if (w.dw > 0) { w.dw -= dt; w.walk = false; if (w.dw <= 0) w.hid = false; }
       else {
-        w.d += w.dir * w.v * dt;
-        if (R.loop) w.d = ((w.d % R.len) + R.len) % R.len;
-        else if (w.d >= R.len || w.d <= 0) { w.hid = !!(R.mall && w.d >= R.len); w.d = w.d <= 0 ? 0 : R.len; w.dir = -w.dir; w.dw = 3 + Math.random() * 5; }
+        nd = w.d + w.dir * w.v * dt; if (R.loop) nd = mod(nd, R.len);
+        np = wPosAt(R, nd);
+        for (i = 0; i < ZONES.length; i++) { Z = ZONES[i]; if (!zoneHas(Z, w.x, w.z) && zoneHas(Z, np[0], np[1]) && !zoneClear(Z)) blocked = true; }
+        if (blocked) { w.walk = false; w.wt = (w.wt || 0) + dt; }
+        else {
+          w.wt = 0; w.d = nd; w.walk = dt > 0; moved = true; w.ph += dt * w.v * 9.5;
+          if (!R.loop && (w.d >= R.len || w.d <= 0)) { w.hid = !!(R.mall && w.d >= R.len); w.d = w.d <= 0 ? 0 : R.len; w.dir = -w.dir; w.dw = 3 + Math.random() * 5; w.walk = false; }
+        }
       }
-      q = wPos(w); w.x = q[0]; w.z = q[1]; w.s = w.x + w.z;
+      q = wPosAt(R, w.d);
+      if (moved) { dx = (q[0] - w.x) - (q[1] - w.z); dy = (q[0] - w.x) + (q[1] - w.z); if (Math.abs(dx) + Math.abs(dy) > 1e-5) { w.fx = dx >= 0 ? 1 : -1; w.front = dy >= 0; } }
+      w.x = q[0]; w.z = q[1]; w.s = w.x + w.z;
       e = Math.max(LD0 - w.x, w.x - LD1, LD0 - w.z, w.z - LD1, 0); w.h = ELEV * (1 - Math.min(e, 1));
     });
   }
-  function drawWalker(w) {
-    var q = px(w.x, w.z, w.h), sw = Math.sin(time * 7 + w.ph) * 2.4;
-    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.5, 1.5); ctx.translate(-q[0], -q[1]);
-    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(q[0], q[1] + 1, 4.5, 1.8, 0, 0, 7); ctx.fill();
-    ln(ctx, [q[0] - 1.4, q[1] - 7], [q[0] - 1.4 + sw * .5, q[1]], '#2e3440', 2.2); ln(ctx, [q[0] + 1.4, q[1] - 7], [q[0] + 1.4 - sw * .5, q[1]], '#2e3440', 2.2);
-    ctx.fillStyle = w.c; ctx.fillRect(q[0] - 3.2, q[1] - 16, 6.4, 10);
-    ctx.fillStyle = w.sk; ctx.beginPath(); ctx.arc(q[0], q[1] - 19.5, 3.2, 0, 7); ctx.fill();
-    ctx.fillStyle = w.hc; ctx.beginPath(); ctx.arc(q[0], q[1] - 20.4, 3.3, 3.3, 6.1); ctx.fill();
+  /* رسم شخص: o = { x,z,h, fx, front, walk, ph, P, sk, hc, sc, tool } */
+  function drawPerson(o) {
+    var P = o.P, q = px(o.x, o.z, o.h), s = o.sc || (P.k ? 1.12 : 1.5), sw = o.walk ? Math.sin(o.ph) : 0, bob = o.walk ? Math.abs(Math.cos(o.ph)) * .9 : 0,
+        yb = -bob, long = P.t === 'thobe' || P.t === 'woman' || P.t === 'girl', cl = P.cl, g, hy = yb - 22;
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(s * o.fx, s);
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, .8, 5.4, 1.9, 0, 0, 7); ctx.fill();
+    function arm(side, swing) {   // ذراع: كم + يد
+      var sx = side * 3.7, ex = side * 4 + swing * 1.1, ey = yb - 8.6;
+      ctx.lineCap = 'round'; ln(ctx, [sx, yb - 16.2], [ex, ey], cl[1], 2.7); ctx.fillStyle = o.sk; ctx.beginPath(); ctx.arc(ex, ey + .9, 1.25, 0, 7); ctx.fill();
+    }
+    arm(-1, -sw * 2.2);     // الذراع البعيدة
+    if (long) {
+      ctx.fillStyle = '#1d1a18'; [-1, 1].forEach(function (sg) { ctx.beginPath(); ctx.ellipse(sg * 1.7 + sg * sw * 1.4, -.5, 1.9, 1, 0, 0, 7); ctx.fill(); });
+      g = ctx.createLinearGradient(-4.6, 0, 4.6, 0); g.addColorStop(0, cl[0]); g.addColorStop(1, cl[1]);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-3.7, yb - 17); ctx.quadraticCurveTo(0, yb - 18.4, 3.7, yb - 17); ctx.lineTo(4.8 + sw * .5, yb - 1.6); ctx.lineTo(-4.8 + sw * .5, yb - 1.6); ctx.closePath(); ctx.fill();
+      if (P.t === 'thobe') { ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(0, yb - 17); ctx.lineTo(0, yb - 11); ctx.stroke(); }
+      else { ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(-1, yb - 16); ctx.lineTo(-2.4, yb - 2); ctx.stroke(); }
+    } else {
+      ctx.lineCap = 'round';
+      ln(ctx, [-1.4, yb - 8], [-1.5 + sw * 2.8, -1], P.pants, 2.9); ln(ctx, [1.4, yb - 8], [1.5 - sw * 2.8, -1], P.pants, 2.9);
+      ctx.fillStyle = '#1d1a18'; ctx.beginPath(); ctx.ellipse(-1.5 + sw * 2.8, -.4, 1.9, 1, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(1.5 - sw * 2.8, -.4, 1.9, 1, 0, 0, 7); ctx.fill();
+      g = ctx.createLinearGradient(-3.8, 0, 3.8, 0); g.addColorStop(0, cl[0]); g.addColorStop(1, cl[1]);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-3.7, yb - 16.6); ctx.quadraticCurveTo(0, yb - 18, 3.7, yb - 16.6); ctx.lineTo(3.2, yb - 7); ctx.lineTo(-3.2, yb - 7); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = P.pants; ctx.fillRect(-3.2, yb - 8, 6.4, 1.6);
+    }
+    arm(1, sw * 2.2);       // الذراع القريبة
+    if (o.tool) drawTool(o.tool, 4 + sw * 2.4, yb - 8);
+    // العنق والرأس
+    ctx.fillStyle = shade(o.sk, .85); ctx.fillRect(-1.3, yb - 19, 2.6, 2.2);
+    g = ctx.createRadialGradient(-1, hy - 1, .5, 0, hy, 4.4); g.addColorStop(0, shade(o.sk, 1.1)); g.addColorStop(1, shade(o.sk, .88));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, hy, 3.1, 3.5, 0, 0, 7); ctx.fill();
+    if (o.front) { ctx.fillStyle = '#2a1d17'; ctx.beginPath(); ctx.arc(-1.2, hy + .1, .55, 0, 7); ctx.arc(1.2, hy + .1, .55, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(120,50,40,.7)'; ctx.lineWidth = .5; ctx.beginPath(); ctx.moveTo(-.8, hy + 1.8); ctx.lineTo(.8, hy + 1.8); ctx.stroke(); }
+    var hd = P.head;
+    if (o.hat) hd = 'straw';
+    if (hd === 'hair' || hd === 'cap') {
+      ctx.fillStyle = o.hc; ctx.beginPath();
+      if (o.front) ctx.ellipse(0, hy - 1.4, 3.3, 2.5, 0, Math.PI, 0); else ctx.ellipse(0, hy - .2, 3.3, 3.6, 0, 0, 7);
+      ctx.fill();
+      if (hd === 'cap') { ctx.fillStyle = cl[1]; ctx.beginPath(); ctx.ellipse(0, hy - 1.8, 3.4, 2.1, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(o.front ? 0 : -3.6, hy - 1.8, 4.6, .9); }
+    } else if (hd === 'ghutra') {
+      ctx.fillStyle = P.gh; ctx.beginPath(); ctx.moveTo(-4.3, yb - 16.2); ctx.quadraticCurveTo(-4.6, hy - 2.5, 0, hy - 4); ctx.quadraticCurveTo(4.6, hy - 2.5, 4.3, yb - 16.2); ctx.lineTo(3.2, yb - 17); ctx.lineTo(3, hy + 1.6);
+      if (o.front) ctx.quadraticCurveTo(0, hy - 1.1, -3, hy + 1.6); else ctx.lineTo(-3, hy + 1.6);
+      ctx.lineTo(-3.2, yb - 17); ctx.closePath(); ctx.fill();
+      if (!o.front) { ctx.beginPath(); ctx.ellipse(0, hy, 3.5, 3.9, 0, 0, 7); ctx.fill(); }
+      ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.ellipse(0, hy - 2.7, 3.3, 1, 0, 0, 7); ctx.stroke();
+    } else if (hd === 'hijab') {
+      ctx.fillStyle = P.sc; ctx.beginPath(); ctx.moveTo(-4.4, yb - 14.5); ctx.quadraticCurveTo(-4.8, hy - 2, 0, hy - 4.2); ctx.quadraticCurveTo(4.8, hy - 2, 4.4, yb - 14.5); ctx.lineTo(2.8, yb - 17); ctx.lineTo(2.6, hy + .2);
+      if (o.front) { ctx.quadraticCurveTo(0, hy - 1.2, -2.6, hy + .2); } else ctx.lineTo(-2.6, hy + .2);
+      ctx.lineTo(-2.8, yb - 17); ctx.closePath(); ctx.fill();
+      if (!o.front) { ctx.beginPath(); ctx.ellipse(0, hy, 3.5, 3.9, 0, 0, 7); ctx.fill(); }
+    } else if (hd === 'straw') {
+      ctx.fillStyle = '#e2c46a'; ctx.beginPath(); ctx.ellipse(0, hy - 2, 7, 2, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#cfae52'; ctx.beginPath(); ctx.ellipse(0, hy - 3, 3.7, 2.6, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#7a5a2a'; ctx.fillRect(-3.7, hy - 3.4, 7.4, .9);
+    }
     ctx.restore();
   }
-  function drawActor(c) { if (c.kind === 'w') drawWalker(c); else if (c.kind === 'v') drawVeh(c); else drawCar(c); }
+  function drawTool(tool, x, y) {   // أدوات المزارع في يده
+    ctx.save(); ctx.lineCap = 'round';
+    if (tool === 'hoe') { ln(ctx, [x, y + 2], [x + 5, y - 15], '#7a5430', 1.5); ln(ctx, [x + 5, y - 15], [x + 1.5, y - 16.5], '#9a9ea3', 2.4); }
+    else if (tool === 'water') { ctx.fillStyle = '#4a86b8'; ctx.fillRect(x - 2, y - 1, 6, 5); ln(ctx, [x + 4, y + 1], [x + 8, y - 2], '#3a6c96', 1.6); ctx.fillStyle = '#7fc8ff'; ctx.beginPath(); ctx.arc(x + 9.5, y + 1.5, .9, 0, 7); ctx.fill(); }
+    else if (tool === 'plant') { ctx.fillStyle = '#c9a15a'; ctx.fillRect(x - 2, y - 1, 5, 4); ctx.fillStyle = '#6fc24f'; ctx.fillRect(x - 1, y - 3, 3, 2); }
+    else { ctx.fillStyle = '#b98a4a'; ctx.beginPath(); ctx.ellipse(x + 1, y + 2, 4.2, 3, 0, 0, 7); ctx.fill(); ctx.fillStyle = tool === 'eggs' ? '#fbf6e8' : '#e6b93a'; ctx.beginPath(); ctx.ellipse(x + 1, y, 3, 1.4, 0, 0, 7); ctx.fill(); }
+    ctx.restore();
+  }
+  function drawWalker(w) { drawPerson({ x: w.x, z: w.z, h: w.h, fx: w.fx, front: w.front, walk: w.walk, ph: w.ph, P: w.P, sk: w.sk, hc: w.hc }); }
+
+  /* ---------- المزارع الآلي + حظيرة الدجاج ---------- */
+  var PEN = { x0: 8.1, x1: 9.9, z0: 1.0, z1: 4.0 }, hens = [], HOME = { x: 5.1, z: 8.4 };
+  var FARMER = { kind: 'f', x: HOME.x, z: HOME.z, h: ELEV, s: HOME.x + HOME.z, fx: 1, front: true, walk: false, ph: 0, path: [], task: null, act: 0, idle: 1, tool: null, bad: {},
+                 P: { t: 'thobe', cl: ['#b9a98a', '#9d8d6e'], head: 'straw', gh: '#fff' }, sk: '#b98558', hc: '#2a211a', hat: true };
+  function blockedTile(x, z) {
+    if (x < X0 || x >= X1 || z < X0 || z >= X1) return true;
+    if (x >= 2 && x <= 7 && z >= 2 && z <= 6) return true;       // البيت والحوش
+    if (x >= 8 && x <= 9 && z >= 1 && z <= 3) return true;       // الحظيرة
+    var t = G.data.tiles[x + ',' + z]; if (t && t.t === 'fence') return true;
+    if (Grid.chunkOf(x, z) && !G.isOwned(x, z)) return true;
+    return false;
+  }
+  function findPath(sx, sz, gx, gz) {
+    var prev = {}, q = [[sx, sz]], i = 0, c, k, d, nx, nz, D = [[1, 0], [-1, 0], [0, 1], [0, -1]], out = [], cur;
+    prev[sx + ',' + sz] = null;
+    while (i < q.length) {
+      c = q[i++]; if (c[0] === gx && c[1] === gz) break;
+      for (d = 0; d < 4; d++) {
+        nx = c[0] + D[d][0]; nz = c[1] + D[d][1]; k = nx + ',' + nz;
+        if (k in prev) continue; if (blockedTile(nx, nz) && !(nx === gx && nz === gz)) continue;
+        prev[k] = c; q.push([nx, nz]);
+      }
+    }
+    if (!((gx + ',' + gz) in prev)) return null;
+    cur = [gx, gz]; while (cur) { out.push([cur[0] + .5, cur[1] + .5]); cur = prev[cur[0] + ',' + cur[1]]; }
+    out.reverse(); out.shift(); return out;
+  }
+  function farmerThink(now) {
+    var d = G.data, fx = Math.floor(F.x), fz = Math.floor(F.z), best = {}, bd = {}, key, x, z, t, c, tot = 0, soil = 0, id, r;
+    // البيع والشراء (في المتجر)
+    if (d.eggStock >= 6) { r = G.sellEggs(); if (r.ok) FW.UI && FW.UI.toast('🧑‍🌾 باع البيض في المتجر: ' + r.msg); }
+    var cs = 0; FW.CROP_ORDER.forEach(function (i) { cs += d.crops[i]; });
+    if (cs >= 12) { FW.CROP_ORDER.forEach(function (i) { if (d.crops[i] > 0) G.sell(i); }); FW.UI && FW.UI.toast('🧑‍🌾 باع المحصول في المتجر'); }
+    FW.CROP_ORDER.forEach(function (i) { tot += d.seeds[i]; });
+    function cons(tool, x, z) { var dd = Math.abs(x - fx) + Math.abs(z - fz); if (!(tool in bd) || dd < bd[tool]) { bd[tool] = dd; best[tool] = { tool: tool, x: x, z: z }; } }
+    for (key in d.tiles) {
+      t = d.tiles[key]; c = key.split(','); x = +c[0]; z = +c[1]; if (F.bad[key] > now) continue;
+      if (t.t === 'soil') { soil++; if (tot > 0) cons('plant', x, z); }
+      else if (t.t === 'crop') { G.advance(t, now); if (G.isRipe(t)) cons('harvest', x, z); else if (!G.isWet(t, now)) cons('water', x, z); }
+    }
+    if (tot > soil) d.chunks.forEach(function (ck) {                // أراضٍ فارغة تنتظر الحراثة
+      var p = ck.split(','), cx = +p[0], cz = +p[1], xx, zz;
+      for (zz = cz * C.PITCH; zz < cz * C.PITCH + C.CHUNK; zz++) for (xx = cx * C.PITCH; xx < cx * C.PITCH + C.CHUNK; xx++) {
+        if (G.getTile(xx, zz) || G.isHouse(xx, zz) || F.bad[xx + ',' + zz] > now) continue; cons('hoe', xx, zz);
+      }
+    });
+    if (d.coop.eggs >= 3) return { tool: 'eggs', x: 8, z: 4 };
+    if (d.coop.hens < C.PEN_MAX && d.coins >= C.HEN_COST + 60) return { tool: 'buyhen', x: 8, z: 4 };
+    F.cnt = (F.cnt || 0) + 1;
+    if (best.hoe && F.cnt % 3 === 0) return best.hoe;      // يوسّع الزراعة تدريجياً
+    if (best.harvest) return best.harvest;
+    if (best.water) return best.water;
+    if (best.plant) return best.plant;
+    if (best.hoe) return best.hoe;
+    if (tot === 0 && d.coins >= 12) {                                // شراء بذور عند النفاد
+      id = 'wheat'; r = G.buySeed(id, Math.max(1, Math.min(30, Math.floor(d.coins * .25 / CR[id].seed))));
+      if (r.ok) { d.seed = id; return null; }
+    }
+    if (d.coop.eggs >= 1) return { tool: 'eggs', x: 8, z: 4 };
+    return null;
+  }
+  var F = FARMER;
+  function stepFarmer(dt) {
+    var d = G.data, now = Date.now(), tg, sp = 2.6, st, dx, dz, dist, r, pick, ok;
+    if (!d) return;
+    if (!d.auto) {                          // وضع يدوي: يرجع للبيت ويقف
+      if (F.task) { F.task = null; F.path = []; }
+      if (!F.path.length && Math.hypot(F.x - HOME.x, F.z - HOME.z) > .3) { F.path = findPath(Math.floor(F.x), Math.floor(F.z), Math.floor(HOME.x), Math.floor(HOME.z)) || []; F.path.push([HOME.x, HOME.z]); }
+    } else if (!F.task && !F.path.length) {
+      F.idle -= dt;
+      if (F.idle <= 0) {
+        F.task = farmerThink(now); F.idle = .3; F.tool = null;
+        if (F.task) {
+          F.path = findPath(Math.floor(F.x), Math.floor(F.z), F.task.x, F.task.z);
+          if (!F.path) { F.bad[F.task.x + ',' + F.task.z] = now + 20000; F.task = null; F.path = []; }
+          else { F.tool = F.task.tool === 'harvest' ? 'harvest' : F.task.tool; F.act = 0; }
+        } else F.idle = 1.5;
+      }
+    }
+    if (F.path.length) {                    // المشي
+      tg = F.path[0]; dx = tg[0] - F.x; dz = tg[1] - F.z; dist = Math.hypot(dx, dz);
+      if (dist < sp * dt + .02) { F.x = tg[0]; F.z = tg[1]; F.path.shift(); }
+      else {
+        F.x += dx / dist * sp * dt; F.z += dz / dist * sp * dt; F.walk = true; F.ph += dt * 9.5;
+        F.fx = (dx - dz) >= 0 ? 1 : -1; F.front = (dx + dz) >= 0;
+      }
+      if (!F.path.length) F.act = .55;
+    } else F.walk = false;
+    if (!F.path.length && F.task) {         // يعمل بالأداة ثم ينفّذ
+      F.walk = false; F.act -= dt;
+      if (F.act <= 0) {
+        tg = F.task; ok = false;
+        if (tg.tool === 'eggs') { r = G.collectEggs(); ok = r.ok; }
+        else if (tg.tool === 'buyhen') { r = G.buyHen(); ok = r.ok; if (ok) FW.UI && FW.UI.toast('🧑‍🌾 اشترى دجاجة جديدة 🐔'); }
+        else {
+          pick = d.seed; if (tg.tool === 'plant') { FW.CROP_ORDER.some(function (i) { if (d.seeds[i] > 0) { d.seed = i; return true; } return false; }); }
+          r = G.apply(tg.tool, tg.x, tg.z); d.seed = pick; ok = r.ok;
+        }
+        if (!ok) F.bad[tg.x + ',' + tg.z] = now + 15000;
+        F.task = null; F.tool = null; F.idle = .15;
+      }
+    }
+    F.h = ELEV; F.s = F.x + F.z; F.sc = 1.5;
+  }
+  /* الدجاج */
+  var NEST = [[8.4, 2.35], [8.75, 2.5], [9.1, 2.35], [9.45, 2.5], [8.55, 2.8], [8.95, 2.75], [9.35, 2.85], [9.65, 2.7]];
+  function stepHens(dt) {
+    var n = G.data ? Math.min(G.data.coop.hens, C.PEN_MAX) : 0, i, h, dx, dz, d;
+    while (hens.length < n) hens.push({ x: 8.4 + Math.random() * 1.2, z: 2.6 + Math.random() * 1.1, tx: 9, tz: 3.2, t: Math.random() * 2, peck: 0, fx: 1, ph: Math.random() * 6, col: hens.length % 3 });
+    hens.length = n;
+    for (i = 0; i < n; i++) {
+      h = hens[i];
+      if (h.peck > 0) { h.peck -= dt; continue; }
+      if (h.t > 0) { h.t -= dt; if (h.t <= 0 && Math.random() < .6) h.peck = .8 + Math.random() * 1.2; continue; }
+      dx = h.tx - h.x; dz = h.tz - h.z; d = Math.hypot(dx, dz);
+      if (d < .06) { h.t = .6 + Math.random() * 2.5; h.tx = 8.3 + Math.random() * 1.4; h.tz = 2.45 + Math.random() * 1.35; }
+      else { h.x += dx / d * .38 * dt; h.z += dz / d * .38 * dt; h.ph += dt * 10; h.fx = (dx - dz) >= 0 ? 1 : -1; }
+    }
+  }
+  function drawHen(h) {
+    var q = px(h.x, h.z, ELEV), moving = h.peck <= 0 && h.t <= 0, bob = moving ? Math.abs(Math.sin(h.ph)) * .8 : 0, pk = h.peck > 0 ? Math.abs(Math.sin(time * 14 + h.ph)) * 3 : 0, br = ['#f6f3ea', '#b8793a', '#7b4a2a'][h.col], br2 = ['#d9d5c8', '#8f5a28', '#5a3519'][h.col], g;
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.25 * h.fx, 1.25);
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, .6, 4.6, 1.5, 0, 0, 7); ctx.fill();
+    ln(ctx, [-1, -3.2], [-1 + (moving ? Math.sin(h.ph) * 1.2 : 0), 0], '#e0952f', 1); ln(ctx, [1.2, -3.2], [1.2 - (moving ? Math.sin(h.ph) * 1.2 : 0), 0], '#e0952f', 1);
+    poly(ctx, [[-4, -6 - bob], [-7.4, -9.6 - bob], [-6.2, -5 - bob]], br2);                       // الذيل
+    g = ctx.createRadialGradient(-1, -8 - bob, 1, 0, -6 - bob, 5.6); g.addColorStop(0, br); g.addColorStop(1, br2);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, -5.6 - bob, 5, 3.9, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = br2; ctx.beginPath(); ctx.ellipse(-.8, -5.6 - bob, 2.6, 1.7, -.2, 0, 7); ctx.fill();   // الجناح
+    ctx.fillStyle = br; ctx.beginPath(); ctx.ellipse(3.6, -9 - bob + pk, 2.1, 2.2, 0, 0, 7); ctx.fill();   // الرأس
+    ctx.fillStyle = '#d9322a'; ctx.beginPath(); ctx.arc(3.2, -11.2 - bob + pk, 1, 0, 7); ctx.arc(4.1, -11.1 - bob + pk, .8, 0, 7); ctx.fill();   // العرف
+    poly(ctx, [[5.4, -9.4 - bob + pk], [7.2, -8.8 - bob + pk], [5.4, -8.3 - bob + pk]], '#e8a02e');        // المنقار
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(4.3, -9.4 - bob + pk, .5, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  function drawPen() {
+    var H = ELEV, i, k, e, a, b, list = hens.slice().sort(function (p, q) { return (p.x + p.z) - (q.x + q.z); }), cp = G.data.coop, q;
+    // أرضية القش والتراب
+    poly(ctx, [px(PEN.x0, PEN.z0, H), px(PEN.x1, PEN.z0, H), px(PEN.x1, PEN.z1, H), px(PEN.x0, PEN.z1, H)], lg(ctx, px(PEN.x0, PEN.z0, H)[1], px(PEN.x1, PEN.z1, H)[1], '#d4bb82', '#b89a5c'), '#8b7345', 1.2);
+    for (i = 0; i < 70; i++) { a = PEN.x0 + .08 + hash(i, 3) * (PEN.x1 - PEN.x0 - .16); b = PEN.z0 + .08 + hash(i, 9) * (PEN.z1 - PEN.z0 - .16); q = px(a, b, H); ln(ctx, q, [q[0] + 4 * (hash(i, 5) - .5) * 2, q[1] - 1.6], hash(i, 7) > .5 ? '#e8d49a' : '#a98a4e', 1); }
+    function rail(x0, z0, x1, z1) {   // سياج خشبي بين نقطتين
+      var n = Math.max(2, Math.round(Math.hypot(x1 - x0, z1 - z0) / .45)), j, p, p2;
+      [8, 15].forEach(function (h) { ln(ctx, px(x0, z0, H + h), px(x1, z1, H + h), '#9c6f3b', 2.6); ln(ctx, px(x0, z0, H + h + 1), px(x1, z1, H + h + 1), '#d2a768', .9); });
+      for (j = 0; j <= n; j++) { p = px(x0 + (x1 - x0) * j / n, z0 + (z1 - z0) * j / n, H); ln(ctx, p, [p[0], p[1] - 18], '#7d5630', 3); ln(ctx, [p[0] - .5, p[1]], [p[0] - .5, p[1] - 18], '#b88650', 1); }
+    }
+    rail(PEN.x0, PEN.z0, PEN.x1, PEN.z0); rail(PEN.x0, PEN.z0, PEN.x0, PEN.z1);          // السياج الخلفي
+    // بيت الدجاج (كوخ خشبي بسقف أحمر)
+    bx(8.3, 9.6, 1.15, 2.1, 0, 17, '#c8935c', '#b57d45', '#8d5f33', H);
+    poly(ctx, [px(8.72, 2.1, H + 9), px(9.18, 2.1, H + 9), px(9.18, 2.1, H), px(8.72, 2.1, H)], '#3b2a1a');           // الباب
+    poly(ctx, [px(8.95, 2.1, H), px(9.4, 2.55, H + 0), px(9.4, 2.55, H + 0), px(8.95, 2.1, H + 0)], '#6b4a2a');
+    poly(ctx, [px(9.3, 2.1, H + 13), px(9.5, 2.1, H + 13), px(9.5, 2.1, H + 8), px(9.3, 2.1, H + 8)], '#27394b');     // نافذة صغيرة
+    bx(8.2, 9.7, 1.05, 2.2, 17, 21, '#c0402f', '#a8352a', '#80271f', H);                                              // السقف
+    bx(8.45, 9.45, 1.3, 1.95, 21, 24, '#cc4b39', '#b13c2f', '#8a2c22', H);
+    // البيض
+    for (i = 0; i < Math.min(cp.eggs, NEST.length); i++) { q = px(NEST[i][0], NEST[i][1] + .08, H); ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(q[0] + .6, q[1] + 1, 2.6, 1.1, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fbf6e8'; ctx.beginPath(); ctx.ellipse(q[0], q[1] - 1.4, 2.1, 2.7, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(q[0] - .6, q[1] - 2.3, .7, 1, 0, 0, 7); ctx.fill(); }
+    // وعاء الماء والعلف
+    q = px(9.7, 3.55, H); ctx.fillStyle = '#6b6f74'; ctx.beginPath(); ctx.ellipse(q[0], q[1], 5.5, 2.4, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#6fb6dc'; ctx.beginPath(); ctx.ellipse(q[0], q[1] - .4, 4.3, 1.7, 0, 0, 7); ctx.fill();
+    q = px(8.3, 3.7, H); ctx.fillStyle = '#8a6a3a'; ctx.beginPath(); ctx.ellipse(q[0], q[1], 5, 2.2, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#e1c25a'; ctx.beginPath(); ctx.ellipse(q[0], q[1] - .5, 3.8, 1.5, 0, 0, 7); ctx.fill();
+    list.forEach(drawHen);
+    rail(PEN.x1, PEN.z0, PEN.x1, PEN.z1);                                                                         // السياج الأمامي (مع فتحة البوابة)
+    rail(PEN.x0, PEN.z1, 8.5, PEN.z1); rail(9.5, PEN.z1, PEN.x1, PEN.z1);
+  }
+  function drawActor(c) { if (c.kind === 'w') drawWalker(c); else if (c.kind === 'v') drawVeh(c); else if (c.kind === 'f') drawPerson(c); else drawCar(c); }
 
   /* ---------- المصانع والطاحونة ---------- */
   var BLD = [
@@ -622,6 +954,7 @@
       if (r < .075) { k = hash(z, x); n.push({ k: 'tree', x: x, z: z, v: k < .3 ? 1 : k < .6 ? 0 : k < .78 ? 2 : 3, s: x + z }); }
     }
     n.push({ k: 'house', x: HS.x, z: HS.z, s: hs });
+    n.push({ k: 'pen', x: PEN.x0, z: PEN.z0, s: PEN.x0 + PEN.z0 + 1.6, big: true });
     n.push({ k: 'station', x: -14, z: -20, s: -33, big: true });
     BLD.forEach(function (B) { n.push({ k: 'bld', x: B.x, z: B.z, def: B, s: B.x + B.z + B.w + B.d - .5, big: true }); });
     n.push({ k: 'mill', x: 16, z: -29, s: 16 - 29, big: true });
@@ -660,6 +993,7 @@
         if (e.cx === 0 && e.cz === 0 && bx > HS.x - .8 && bx < HS.x + HS.w + .8 && bz > HS.z - .8 && bz < HS.z + HS.d + .8) { bx = HS.x + HS.w / 2; bz = HS.z + HS.d + 1.4; } // لا تغطي الزر البيت
         out.push({ kind: list[i].kind, icon: list[i].icon, cx: e.cx, cz: e.cz, n: list[i].v[0], x: bx, z: bz, ox: (i - (list.length - 1) / 2) * 48 }); }
     });
+    if (G.data.coop.eggs > 0) out.push({ kind: 'egg', cx: 0, cz: 0, n: G.data.coop.eggs, x: 9, z: 4.4, ox: 0 });
     badges = out;
   }
   function drawBadges() {
@@ -672,7 +1006,7 @@
       ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 30, 12, 3.5, 0, 0, 7); ctx.fill();
       poly(ctx, [[-7, 15], [0, 25], [7, 15]], '#d9a93f');
       ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.fillStyle = lg(ctx, -19, 19, '#fffaf0', b.kind === 'water' ? '#cfeaf8' : b.kind === 'plant' ? '#d8f0b8' : b.kind === 'hoe' ? '#e6c9a0' : '#f3e2b0'); ctx.fill(); ctx.strokeStyle = '#d9a93f'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'water' ? '💧' : b.kind === 'plant' ? b.icon : b.kind === 'hoe' ? '⛏️' : '🧺', 0, 1);
+      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'egg' ? '🥚' : b.kind === 'water' ? '💧' : b.kind === 'plant' ? b.icon : b.kind === 'hoe' ? '⛏️' : '🧺', 0, 1);
       ctx.fillStyle = '#3b2a14'; ctx.beginPath(); ctx.arc(14, -14, 8.5, 0, 7); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(b.n > 99 ? '99+' : b.n, 14, -13.5);
       ctx.restore();
@@ -733,6 +1067,7 @@
     } else if (o.k === 'mill') { drawMill(o);
     } else if (o.k === 'station') { drawStation();
     } else if (o.k === 'mall') { q = px(o.x, o.z, 0); ctx.drawImage(spr.mall, q[0] - 250, q[1] - 200, 520, 470);
+    } else if (o.k === 'pen') { drawPen();
     } else if (o.k === 'house') { q = px(o.x, o.z, ELEV); ctx.drawImage(spr.house, q[0] - 150, q[1] - 232, 300, 370); }
     else sign(o);
   }
@@ -754,7 +1089,7 @@
     for (i = 0; i < 3; i++) { spr['s' + i] = soil(i, false); spr['w' + i] = soil(i, true); }
     FW.CROP_ORDER.forEach(function (id) { for (var s = 0; s < 5; s++) for (var v = 0; v < 2; v++) spr['c' + id + s + v] = crop(id, s, v); });
     for (i = 0; i < 4; i++) spr['t' + i] = tree(i);
-    spr.house = houseSprite(); spr.path = pathTile(); spr.mall = mallSprite(); BLD.forEach(bSprite); initWalkers();
+    spr.house = houseSprite(); spr.path = pathTile(); spr.mall = mallSprite(); BLD.forEach(bSprite); initVeh(); initWalkers();
     for (i = 0; i < 3; i++) spr['r' + i] = road(i);
     while (c < 140) { x = RV0 + r() * (RV1 - RV0); z = RV0 + r() * (RV1 - RV0); if (x < LD0 - 1 || x > LD1 + 1 || z < LD0 - 1 || z > LD1 + 1) { var q = px(x, z, 0); ripples.push({ x: q[0], y: q[1], p: r() * 6.28, l: 8 + r() * 14 }); c++; } }
     for (z = -46; z <= 56; z++) for (x = -46; x <= 56; x++) {
@@ -783,8 +1118,24 @@
   World.onGameEvent = function (type, p) {
     if (type === 'tile') { needObjs = true; burst(p.x, p.z); }
     else if (type === 'pref') needObjs = true;
+    else if (type === 'inv' && G.data) calcBadges(Date.now());
     else if (type === 'chunks' || type === 'reset') { needCache = true; needObjs = true; }
   };
+  var dbg = { hit: 0, nogo: 0, carcar: 0, minWalkerCar: 99, waited: 0 };   // خطافات للاختبار الآلي
+  World._dbg = {
+    step: function () {
+      var i, j, c, w, T, d;
+      for (i = 0; i < walkers.length; i++) { w = walkers[i]; if (w.hid) continue;
+        if (w.x > NOGO.x0 && w.x < NOGO.x1 && w.z > NOGO.z0 && w.z < NOGO.z1) dbg.nogo++;
+        if (w.wt > 0) dbg.waited++;
+        for (j = 0; j < VEH.length; j++) { c = VEH[j]; T = VT[c.type]; d = ax2(c, w); if (d < dbg.minWalkerCar) dbg.minWalkerCar = d; if (d < .12) dbg.hit++; } }
+      for (i = 0; i < VEH.length; i++) for (j = i + 1; j < VEH.length; j++) if (Math.hypot(VEH[i].x - VEH[j].x, VEH[i].z - VEH[j].z) < .9) dbg.carcar++;
+    }, result: function () { return dbg; }
+  };
+  function ax2(c, w) {   // مسافة الشخص عن مستطيل السيارة
+    var T = VT[c.type], hx = c.ax === 'x' ? T.l : T.w, hz = c.ax === 'x' ? T.w : T.l, dx = Math.max(Math.abs(w.x - c.x) - hx, 0), dz = Math.max(Math.abs(w.z - c.z) - hz, 0);
+    return Math.hypot(dx, dz);
+  }
   World.tickVisuals = function (now) { if (G.data) calcBadges(now); };
   World.badgeAt = function (cx, cy) {
     var r = cv.getBoundingClientRect(), cs = px(cam.x, cam.z, ELEV), wx = cs[0] + (cx - r.left - VW / 2) / zoom, wy = cs[1] + (cy - r.top - VH / 2) / zoom, i, h;
@@ -795,7 +1146,7 @@
   World.render = function () {
     if (!ctx) return;
     var now = Date.now(), dt = Math.min(.05, (now - last) / 1000 || .016), i, o, q, k, cs, W2, H2, L, Rr, Tp, Bt;
-    last = now; time += dt; stepTrain(dt); stepWalkers(dt);
+    last = now; time += dt; stepTrain(dt); stepVeh(dt); stepWalkers(dt); stepFarmer(dt); stepHens(dt);
     if (cv.clientWidth !== VW || cv.clientHeight !== VH) resize();
     if (needCache) { buildCache(); needCache = false; }
     if (needObjs) { rebuild(); needObjs = false; }

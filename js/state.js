@@ -30,6 +30,7 @@
       seeds: { wheat: 3, barley: 0, corn: 0 },
       crops: { wheat: 0, barley: 0, corn: 0 },
       chunks: ['0,0', '1,0'], tiles: {},
+      coop: { hens: 0, eggs: 0, acc: 0, last: Date.now() }, eggStock: 0, auto: false,
       tool: 'info', seed: 'wheat', paint: false,
       savedAt: Date.now()
     };
@@ -53,6 +54,14 @@
           if (t.t === 'soil' || t.t === 'fence' || (t.t === 'crop' && CR[t.c])) d.tiles[k] = t;
         });
       }
+      if (s.coop && typeof s.coop === 'object') {
+        d.coop.hens = Math.max(0, Math.min(C.PEN_MAX, Math.floor(s.coop.hens) || 0));
+        d.coop.eggs = Math.max(0, Math.min(C.EGG_CAP, Math.floor(s.coop.eggs) || 0));
+        d.coop.acc = Math.max(0, +s.coop.acc || 0);
+        d.coop.last = +s.coop.last || Date.now();
+      }
+      d.eggStock = Math.max(0, Math.floor(s.eggStock) || 0);
+      d.auto = !!s.auto;
       if (typeof s.tool === 'string') d.tool = s.tool;
       if (CR[s.seed]) d.seed = s.seed;
       d.paint = !!s.paint;
@@ -111,6 +120,13 @@
   Game.tick = function (now) {
     var tiles = Game.data.tiles;
     for (var k in tiles) if (tiles[k].t === 'crop') Game.advance(tiles[k], now);
+    var cp = Game.data.coop, dt = now - (cp.last || now), per = C.EGG_SEC * 1000, n;   // إنتاج البيض (يستمر أثناء غياب اللاعب)
+    if (dt > 0 && cp.hens > 0) {
+      cp.acc += dt * cp.hens; n = Math.floor(cp.acc / per);
+      if (n > 0) { cp.acc -= n * per; cp.eggs = Math.min(C.EGG_CAP, cp.eggs + n); Game.dirty = true; }
+      if (cp.eggs >= C.EGG_CAP) cp.acc = 0;
+    }
+    cp.last = now;
   };
 
   /* ---------- الإجراءات ---------- */
@@ -221,5 +237,26 @@
     Game.emit('chunks', { cx: cx, cz: cz }); Game.emit('inv');
     return { ok: true, msg: 'تم شراء الأرض 🎉' };
   };
+  /* ---------- الدجاج والبيض ---------- */
+  Game.buyHen = function () {
+    var d = Game.data, cp = d.coop;
+    if (cp.hens >= C.PEN_MAX) return fail('الحظيرة ممتلئة');
+    if (d.coins < C.HEN_COST) return fail('تحتاج ' + C.HEN_COST + ' 🪙');
+    d.coins -= C.HEN_COST; cp.hens++; Game.emit('inv');
+    return { ok: true, msg: 'اشتريت دجاجة 🐔' };
+  };
+  Game.collectEggs = function () {
+    var d = Game.data, n = d.coop.eggs;
+    if (n <= 0) return fail('لا يوجد بيض في الحظيرة');
+    d.eggStock += n; d.coop.eggs = 0; Game.emit('inv');
+    return { ok: true, n: n, msg: 'جمعت ' + n + ' 🥚' };
+  };
+  Game.sellEggs = function () {
+    var d = Game.data, n = d.eggStock;
+    if (n <= 0) return fail('لا يوجد بيض للبيع');
+    d.coins += n * C.EGG_PRICE; d.eggStock = 0; Game.emit('inv');
+    return { ok: true, n: n, msg: 'بعت ' + n + ' 🥚 بـ ' + (n * C.EGG_PRICE) + ' 🪙' };
+  };
+  Game.setAuto = function (v) { Game.data.auto = !!v; Game.emit('pref'); };
   Game.setPref = function (k, v) { Game.data[k] = v; Game.emit('pref'); };
 })();

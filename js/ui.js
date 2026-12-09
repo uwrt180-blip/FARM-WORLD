@@ -26,6 +26,10 @@
       G.setPref('paint', !G.data.paint); UI.refresh();
       UI.toast(G.data.paint ? 'وضع الرسم: اسحب لتطبيق الأداة (إصبعان للتحريك)' : 'وضع التحريك: اسحب لتحريك الخريطة');
     });
+    $('btnAuto').addEventListener('click', function () {
+      G.setAuto(!G.data.auto);
+      UI.toast(G.data.auto ? '🧑‍🌾 المزارع يعمل الآن بنفسه' : '🧑‍🌾 المزارع توقف ورجع للبيت');
+    });
     $('btnShop').addEventListener('click', function () { UI.openShop('seeds'); });
     $('btnMenu').addEventListener('click', UI.openMenu);
     $('modalClose').addEventListener('click', UI.closeModal);
@@ -64,6 +68,7 @@
     for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('active', btns[i].getAttribute('data-tool') === d.tool);
     $('btnPaint').textContent = d.paint ? '🖌️' : '✋';
     $('btnPaint').classList.toggle('on', d.paint);
+    $('btnAuto').classList.toggle('on', !!d.auto);
     var sb = $('seedbar');
     sb.classList.toggle('hidden', d.tool !== 'plant');
     sb.innerHTML = FW.CROP_ORDER.map(function (id) {
@@ -108,7 +113,7 @@
     var s = modalState, d = G.data, h = '', tabs = '';
     if (s.type === 'shop') {
       $('modalTitle').textContent = '🏪 المتجر';
-      tabs = [['seeds', '🌱 بذور'], ['sell', '💰 بيع'], ['land', '🗺️ أراضٍ']].map(function (t) {
+      tabs = [['seeds', '🌱 بذور'], ['sell', '💰 بيع'], ['farm', '🐔 دجاج'], ['land', '🗺️ أراضٍ']].map(function (t) {
         return '<button class="tab' + (s.tab === t[0] ? ' active' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
       }).join('');
       if (s.tab === 'seeds') {
@@ -132,6 +137,15 @@
             ' • سعر الوحدة ' + c.price + ' 🪙</small></div><button class="btn gold" ' + (n ? '' : 'disabled ') +
             'data-act="sell" data-id="' + id + '">بيع الكل ‎' + n * c.price + '🪙</button></div>';
         }).join('');
+      } else if (s.tab === 'farm') {
+        var cp = d.coop;
+        h = '<div class="row"><div class="ic">🐔</div><div class="info"><b>حظيرة الدجاج</b><small>الدجاج ' + cp.hens + ' / ' + C.PEN_MAX +
+          ' • كل دجاجة تبيض بيضة كل ' + C.EGG_SEC + ' ثانية • السعر ' + C.HEN_COST + ' 🪙</small></div>' +
+          '<button class="btn gold" ' + (cp.hens >= C.PEN_MAX || d.coins < C.HEN_COST ? 'disabled ' : '') + 'data-act="buyhen">شراء دجاجة</button></div>' +
+          '<div class="row"><div class="ic">🥚</div><div class="info"><b>بيض في الحظيرة: ' + cp.eggs + '</b><small>اضغط على علامة البيض في المزرعة أو اجمعه من هنا</small></div>' +
+          '<button class="btn" ' + (cp.eggs ? '' : 'disabled ') + 'data-act="collecteggs">جمع</button></div>' +
+          '<div class="row"><div class="ic">🧺</div><div class="info"><b>بيض جاهز للبيع: ' + d.eggStock + '</b><small>سعر البيضة ' + C.EGG_PRICE + ' 🪙</small></div>' +
+          '<button class="btn gold" ' + (d.eggStock ? '' : 'disabled ') + 'data-act="selleggs">بيع ‎' + d.eggStock * C.EGG_PRICE + '🪙</button></div>';
       } else {
         var cx, cz, cells = '';
         for (cz = -1; cz <= 1; cz++) for (cx = -1; cx <= 1; cx++) {
@@ -166,6 +180,9 @@
     }
     else if (a === 'buyseed') { r = G.buySeed(b.getAttribute('data-id'), +b.getAttribute('data-n')); if (!r.ok) UI.toast(r.msg); }
     else if (a === 'sell') { r = G.sell(b.getAttribute('data-id')); UI.toast(r.msg); }
+    else if (a === 'buyhen') { r = G.buyHen(); UI.toast(r.msg); }
+    else if (a === 'collecteggs') { r = G.collectEggs(); UI.toast(r.msg); }
+    else if (a === 'selleggs') { r = G.sellEggs(); UI.toast(r.msg); }
     else if (a === 'buyland') { UI.askBuyLand(+b.getAttribute('data-cx'), +b.getAttribute('data-cz')); }
     else if (a === 'savenow') { UI.toast(G.save() ? 'تم الحفظ ✅' : 'تعذر الحفظ'); }
     else if (a === 'resetask') { UI.confirm('بدء لعبة جديدة', 'سيتم حذف كل تقدمك نهائياً. هل أنت متأكد؟', 'نعم، احذف', function () { G.reset(); UI.toast('بدأت لعبة جديدة 🌱'); UI.closeModal(); }); }
@@ -191,6 +208,7 @@
     if (r.needSeeds && !silentFail) UI.openShop('seeds');
   };
   UI.onBadge = function (b) {
+    if (b.kind === 'egg') { var er = G.collectEggs(); UI.toast(er.msg); return; }
     var n = G.applyChunk(b.kind, b.cx, b.cz);
     if (b.kind === 'hoe') { UI.toast(n ? 'تم حرث ' + n + ' مربع ⛏️' : 'لا يوجد ما يُحرث'); return; }
     if (b.kind === 'plant') {

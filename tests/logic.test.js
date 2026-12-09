@@ -69,4 +69,14 @@ store['farmworld_save_v1'] = '{bad json';
 G.load(T0); ok(G.data.coins === 120, 'corrupt save falls back');
 store['farmworld_save_v1'] = JSON.stringify({ coins: 'x', tiles: { '1,1': { t: 'crop', c: 'nope' } }, chunks: [] });
 G.load(T0); ok(G.data.coins === 120 && !G.getTile(12, 1) && G.data.chunks[0] === '0,0', 'sanitized save');
+// الدجاج والبيض
+G.load(T0); G.data.coins = 1000; G.data.coop.last = T0;
+ok(G.buyHen().ok && G.data.coop.hens === 1 && G.data.coins === 1000 - FW.CONFIG.HEN_COST, 'buy hen');
+G.tick(T0 + FW.CONFIG.EGG_SEC * 1000 * 3 + 10);
+ok(G.data.coop.eggs === 3, 'one hen lays 3 eggs in 3 periods: ' + G.data.coop.eggs);
+ok(G.collectEggs().ok && G.data.eggStock === 3 && G.data.coop.eggs === 0, 'collect eggs');
+var c0 = G.data.coins; ok(G.sellEggs().ok && G.data.coins === c0 + 3 * FW.CONFIG.EGG_PRICE && G.data.eggStock === 0, 'sell eggs');
+for (var h = 0; h < 20; h++) G.buyHen();
+ok(G.data.coop.hens === FW.CONFIG.PEN_MAX, 'pen capacity');
+G.tick(T0 + 1e10); ok(G.data.coop.eggs === FW.CONFIG.EGG_CAP, 'egg cap');
 console.log('OK - ' + n + ' assertions passed');
