@@ -88,3 +88,18 @@ G.tick(T0 + 1e10 + FW.CONFIG.MILK_SEC * 2000 + 5); ok(G.data.coop.milk === 2, 'm
 ok(G.collectMilk().ok && G.data.milkStock === 2, 'collect milk');
 var c1 = G.data.coins; ok(G.sellMilk().ok && G.data.coins === c1 + 2 * FW.CONFIG.MILK_PRICE, 'sell milk');
 console.log('OK - ' + n + ' assertions passed');
+
+// حظيرة البقر والجاموس
+(function () {
+  G.data.coins = 5000; G.data.chunks = ['0,0', '1,0', '0,1']; G.data.ranch = '1,0'; G.data.ranch2 = null;
+  ok(G.buyCow().ok === false, 'cow needs ranch2');
+  ok(G.suggestRanch2() === '0,1', 'suggest ranch2');
+  ok(G.setRanch(0, 1, 2).ok && G.data.ranch2 === '0,1', 'set ranch2');
+  ok(G.setRanch(1, 0, 2).ok === false, 'cannot overlap ranch1');
+  ok(G.buyCow().ok && G.buyBuff().ok && G.data.coop2.cows === 1 && G.data.coop2.buffs === 1, 'buy cow/buff');
+  ok(G.isRanch(0, 11) === true, 'ranch2 blocks tiles');
+  var t0 = G.data.coop.last; G.tick(t0 + 200000);
+  ok(G.data.coop2.milk >= 3, 'milk2 produced ' + G.data.coop2.milk);
+  var c0 = G.data.coins, m = G.collectMilk2(); ok(m.ok, 'collect'); var sl = G.sellMilk2(); ok(sl.ok && G.data.coins > c0, 'sell milk2');
+  console.log('ranch2 tests ok');
+})();

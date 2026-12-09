@@ -2,7 +2,7 @@
 (function () {
   var FW = window.FW = window.FW || {};
   FW.CONFIG = {
-    VERSION: 1, BUILD: 'v8',
+    VERSION: 1, BUILD: 'v9',
     SAVE_KEY: 'farmworld_save_v1',
     CHUNK: 10,          // أبعاد الأرض الواحدة 10×10
     PITCH: 11,          // 10 مربعات + قناة ماء واحدة
@@ -18,6 +18,7 @@
     HEN_COST: 60,       // سعر الدجاجة
     PEN_MAX: 10,        // سعة حظيرة الدجاج
     GOAT_COST: 150, GOAT_MAX: 6, MILK_SEC: 70, MILK_CAP: 40, MILK_PRICE: 14,   // الماعز والحليب
+    COW_COST: 300, COW_MAX: 4, BUF_COST: 400, BUF_MAX: 4, COWMILK_SEC: 90, BUFMILK_SEC: 110, MILK2_CAP: 40, MILK2_PRICE: 22,   // البقر والجاموس
     HOUSE: { x: 3, z: 3, w: 4, d: 4 }   // بيت المزارع الكبير مع الحوش
   };
   // time: زمن النمو بالثواني (مع الري) | seed: سعر البذرة | price: سعر بيع الوحدة

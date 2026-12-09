@@ -697,11 +697,13 @@
   function farmerThink(now) {
     var d = G.data, fx = Math.floor(F.x), fz = Math.floor(F.z), best = {}, bd = {}, key, x, z, t, c, tot = 0, soil = 0, id, r;
     // البيع والشراء (في المتجر)
-    if (d.milkStock >= 4) { r = G.sellMilk(); if (r.ok) FW.UI && FW.UI.toast('🧑‍🌾 باع الحليب في المتجر: ' + r.msg); }
+    if (d.milkStock >= 4) { r = G.sellMilk(); }
+    if (d.milk2Stock >= 4) G.sellMilk2();
+    var R2 = RZ2(), GM = R2 ? { x: R2.ox + 10, z: R2.oz + 7 } : null;
     var R = RZ(), GC = R ? { x: R.ox + 10, z: R.oz + 2 } : null, GG = R ? { x: R.ox + 10, z: R.oz + 7 } : null;
-    if (d.eggStock >= 6) { r = G.sellEggs(); if (r.ok) FW.UI && FW.UI.toast('🧑‍🌾 باع البيض في المتجر: ' + r.msg); }
+    if (d.eggStock >= 6) { r = G.sellEggs(); }
     var cs = 0; FW.CROP_ORDER.forEach(function (i) { cs += d.crops[i]; });
-    if (cs >= 12) { FW.CROP_ORDER.forEach(function (i) { if (d.crops[i] > 0) G.sell(i); }); FW.UI && FW.UI.toast('🧑‍🌾 باع المحصول في المتجر'); }
+    if (cs >= 12) { FW.CROP_ORDER.forEach(function (i) { if (d.crops[i] > 0) G.sell(i); }); }
     FW.CROP_ORDER.forEach(function (i) { tot += d.seeds[i]; });
     function cons(tool, x, z) { var dd = Math.abs(x - fx) + Math.abs(z - fz); if (!(tool in bd) || dd < bd[tool]) { bd[tool] = dd; best[tool] = { tool: tool, x: x, z: z }; } }
     for (key in d.tiles) {
@@ -715,6 +717,7 @@
         if (G.getTile(xx, zz) || G.isHouse(xx, zz) || G.isRanch(xx, zz) || F.bad[xx + ',' + zz] > now) continue; cons('hoe', xx, zz);
       }
     });
+    if (GM && d.coop2.milk >= 2) return { tool: 'milk2', x: GM.x, z: GM.z };
     if (GC && d.coop.eggs >= 3) return { tool: 'eggs', x: GC.x, z: GC.z };
     if (GG && d.coop.milk >= 2) return { tool: 'milk', x: GG.x, z: GG.z };
     if (GC && d.coop.hens < C.PEN_MAX && d.coins >= C.HEN_COST + 60) return { tool: 'buyhen', x: GC.x, z: GC.z };
@@ -766,8 +769,9 @@
         tg = F.task; ok = false;
         if (tg.tool === 'eggs') { r = G.collectEggs(); ok = r.ok; }
         else if (tg.tool === 'milk') { r = G.collectMilk(); ok = r.ok; }
-        else if (tg.tool === 'buygoat') { r = G.buyGoat(); ok = r.ok; if (ok) FW.UI && FW.UI.toast('🧑‍🌾 اشترى ماعزاً جديداً 🐐'); }
-        else if (tg.tool === 'buyhen') { r = G.buyHen(); ok = r.ok; if (ok) FW.UI && FW.UI.toast('🧑‍🌾 اشترى دجاجة جديدة 🐔'); }
+        else if (tg.tool === 'milk2') { r = G.collectMilk2(); ok = r.ok; }
+        else if (tg.tool === 'buygoat') { r = G.buyGoat(); ok = r.ok; }
+        else if (tg.tool === 'buyhen') { r = G.buyHen(); ok = r.ok; }
         else {
           pick = d.seed; if (tg.tool === 'plant') { FW.CROP_ORDER.some(function (i) { if (d.seeds[i] > 0) { d.seed = i; return true; } return false; }); }
           r = G.apply(tg.tool, tg.x, tg.z); d.seed = pick; ok = r.ok;
@@ -780,6 +784,7 @@
   }
   /* ---------- أرض الحظيرة: نصف للدجاج ونصف للماعز ---------- */
   var goats = [], curRanch = '';
+  function RZ2() { var d = G.data, p; if (!d || !d.ranch2) return null; p = d.ranch2.split(','); return { ox: +p[0] * C.PITCH, oz: +p[1] * C.PITCH }; }
   function RZ() { var d = G.data, p; if (!d || !d.ranch) return null; p = d.ranch.split(','); return { ox: +p[0] * C.PITCH, oz: +p[1] * C.PITCH }; }
   function stepHens(dt) {
     var R = RZ(), n = R ? Math.min(G.data.coop.hens, C.PEN_MAX) : 0, m = R ? Math.min(G.data.coop.goats, C.GOAT_MAX) : 0, i, h, dx, dz, d, key = G.data && G.data.ranch || '';
@@ -882,6 +887,81 @@
     for (i = 0; i < Math.min(cp.milk, 4); i++) { q = px(ox + 9.1, oz + 7.1 + i * .3, H); ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(q[0], q[1] + .6, 3.4, 1.3, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#c9ced3'; ctx.fillRect(q[0] - 2.6, q[1] - 7, 5.2, 7); ctx.fillStyle = '#9aa0a6'; ctx.fillRect(q[0] - 2.6, q[1] - 7, 5.2, 1.4); ctx.fillStyle = '#e9f1f6'; ctx.fillRect(q[0] - 1.6, q[1] - 8.2, 3.2, 1.4); }   // علب حليب
     list = goats.slice().sort(function (p, q2) { return (p.x + p.z) - (q2.x + q2.z); }); list.forEach(drawGoat);
     // ---- السياج الأمامي (بوابتان: واحدة للدجاج وواحدة للماعز)
+    fenceRun(X1, Z0, X1, oz + 2); fenceRun(X1, oz + 3, X1, Zm); fenceRun(X1, Zm, X1, oz + 7); fenceRun(X1, oz + 8, X1, Z1);
+    fenceRun(X0, Z1, X1, Z1);
+  }
+
+  /* ---------- أرض البقر والجاموس: نصف للبقر ونصف للجاموس ---------- */
+  var cows = [], buffs = [], curRanch2 = '';
+  function stepHens2(dt) {
+    var R = RZ2(), d0 = G.data, n = R ? Math.min(d0.coop2.cows, C.COW_MAX) : 0, m = R ? Math.min(d0.coop2.buffs, C.BUF_MAX) : 0, i, h, dx, dz, d, key = d0 && d0.ranch2 || '';
+    if (key !== curRanch2) { curRanch2 = key; cows.length = 0; buffs.length = 0; }
+    if (!R) return;
+    while (cows.length < n) cows.push({ x: R.ox + 1.5 + Math.random() * 7, z: R.oz + 2.6 + Math.random() * 1.9, tx: R.ox + 5, tz: R.oz + 3.5, t: Math.random() * 2, peck: 0, fx: 1, ph: Math.random() * 6 });
+    cows.length = n;
+    while (buffs.length < m) buffs.push({ x: R.ox + 1.5 + Math.random() * 7, z: R.oz + 6.9 + Math.random() * 2, tx: R.ox + 5, tz: R.oz + 8, t: Math.random() * 2, peck: 0, fx: 1, ph: Math.random() * 6 });
+    buffs.length = m;
+    [[cows, 2.55, 2.0, .26], [buffs, 6.9, 2.2, .22]].forEach(function (g) {
+      var arr = g[0], k;
+      for (k = 0; k < arr.length; k++) {
+        h = arr[k];
+        if (h.peck > 0) { h.peck -= dt; continue; }
+        if (h.t > 0) { h.t -= dt; if (h.t <= 0 && Math.random() < .55) h.peck = 1.5 + Math.random() * 2.5; continue; }
+        dx = h.tx - h.x; dz = h.tz - h.z; d = Math.hypot(dx, dz);
+        if (d < .08) { h.t = 1 + Math.random() * 3; h.tx = R.ox + 1 + Math.random() * 8; h.tz = R.oz + g[1] + Math.random() * g[2]; }
+        else { h.x += dx / d * g[3] * dt; h.z += dz / d * g[3] * dt; h.ph += dt * 5; h.fx = (dx - dz) >= 0 ? 1 : -1; }
+      }
+    });
+  }
+  function drawBovine(h, buff) {
+    var q = px(h.x, h.z, ELEV), mv = h.peck <= 0 && h.t <= 0, sw = mv ? Math.sin(h.ph) * 1.6 : 0, gr = h.peck > 0, g,
+        bc = buff ? ['#5a5652', '#3b3835', '#222020'] : ['#f6f3ec', '#ddd7ca', '#2a2623'],
+        hx = gr ? 11 : 10, hy = gr ? -4.5 : -12.5 - (mv ? Math.abs(Math.sin(h.ph)) * .5 : 0);
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.5 * h.fx, 1.5); ctx.lineCap = 'round';
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, .8, 11, 2.6, 0, 0, 7); ctx.fill();
+    ln(ctx, [-5.2, -5], [-5.2 - sw, -.3], bc[1], 2.4); ln(ctx, [5, -5], [5 - sw, -.3], bc[1], 2.4);                         // الأرجل البعيدة
+    g = ctx.createLinearGradient(0, -14, 0, -4); g.addColorStop(0, bc[0]); g.addColorStop(1, bc[1]);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, -9, 9, 5.2, 0, 0, 7); ctx.fill();                                    // الجسم
+    if (!buff) { ctx.fillStyle = bc[2]; ctx.beginPath(); ctx.ellipse(-2.6, -10.4, 3.2, 2.1, .3, 0, 7); ctx.ellipse(3.4, -7.4, 2.4, 1.6, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#efa9a0'; ctx.beginPath(); ctx.ellipse(-3, -4.1, 2.2, 1.2, 0, 0, 7); ctx.fill(); }
+    ln(ctx, [-3, -5], [-3 + sw, -.3], bc[1], 2.5); ln(ctx, [6.4, -5], [6.4 + sw, -.3], bc[1], 2.5);                         // الأرجل القريبة
+    ctx.fillStyle = '#1d1a18'; [[-3 + sw, -.3], [6.4 + sw, -.3], [-5.2 - sw, -.3], [5 - sw, -.3]].forEach(function (p) { ctx.fillRect(p[0] - 1.1, p[1] - .4, 2.2, 1.3); });
+    ln(ctx, [-8.8, -11.5], [-10.4, -5.5], bc[1], 1.2); ctx.fillStyle = bc[2]; ctx.beginPath(); ctx.arc(-10.4, -5, 1.2, 0, 7); ctx.fill();   // الذيل
+    ctx.strokeStyle = bc[0]; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.moveTo(6.6, -11.5); ctx.quadraticCurveTo(hx - 1, hy + 5, hx - .6, hy + .6); ctx.stroke();   // الرقبة
+    ctx.fillStyle = bc[0]; ctx.beginPath(); ctx.ellipse(hx, hy, 3.8, 2.7, gr ? .75 : .2, 0, 7); ctx.fill();                  // الرأس
+    ctx.fillStyle = buff ? '#2b2827' : '#eab5a8'; ctx.beginPath(); ctx.ellipse(hx + 2.7, hy + 1, 1.9, 1.4, 0, 0, 7); ctx.fill();   // الخطم
+    poly(ctx, [[hx - 2.4, hy - .6], [hx - 5.2, hy + .6], [hx - 2.6, hy + 1.6]], bc[1]);                                     // الأذن
+    ctx.strokeStyle = buff ? '#cfc7b4' : '#eee6cf'; ctx.lineWidth = 1.4; ctx.beginPath();
+    if (buff) { ctx.moveTo(hx - 1.2, hy - 2); ctx.quadraticCurveTo(hx - 5, hy - 5.5, hx - 7.6, hy - .8); } else { ctx.moveTo(hx - 1, hy - 2.2); ctx.lineTo(hx - 2, hy - 4.2); }
+    ctx.stroke();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(hx + .9, hy - .5, .5, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  function drawRanch2() {
+    var R = RZ2(), H = ELEV, ox = R.ox, oz = R.oz, X0 = ox + .35, X1 = ox + 9.65, Z0 = oz + .35, Z1 = oz + 9.65, Zm = oz + 5, c2 = G.data.coop2, i, a, b, q, list;
+    function floor(za, zb, c0, c1) { poly(ctx, [px(X0, za, H), px(X1, za, H), px(X1, zb, H), px(X0, zb, H)], lg(ctx, px(X0, za, H)[1], px(X1, zb, H)[1], c0, c1), '#6f5b38', 1.2); }
+    floor(Z0, Zm - .06, '#cdb27a', '#b0925a');            // أرضية البقر: تبن وتراب
+    floor(Zm + .06, Z1, '#a98f62', '#8c7248');            // أرضية الجاموس: تراب رطب
+    for (i = 0; i < 80; i++) { a = X0 + .1 + hash(i + ox, 4) * (X1 - X0 - .2); b = Z0 + .1 + hash(i + oz, 8) * (Zm - Z0 - .3); q = px(a, b, H); ln(ctx, q, [q[0] + 4 * (hash(i, 6) - .5) * 2, q[1] - 1.6], hash(i, 2) > .5 ? '#e8d392' : '#a38449', 1); }
+    // بركة طين للجاموس
+    poly(ctx, [px(ox + 5.6, Zm + 1.5, H), px(ox + 8.9, Zm + 1.5, H), px(ox + 9.1, Zm + 3.6, H), px(ox + 5.4, Zm + 3.6, H)], '#6b5a3c', '#4d3f27', 1.2);
+    poly(ctx, [px(ox + 5.9, Zm + 1.8, H), px(ox + 8.6, Zm + 1.8, H), px(ox + 8.8, Zm + 3.3, H), px(ox + 5.7, Zm + 3.3, H)], '#7c8b6a');
+    fenceRun(X0, Z0, X1, Z0); fenceRun(X0, Z0, X0, Z1);
+    // ---- نصف البقر: حظيرة حمراء كبيرة + علف وأحواض
+    bx(ox + 1, ox + 4.4, oz + .55, oz + 2.0, 0, 22, '#d9c09a', '#c9ad84', '#a98b62', H);
+    poly(ctx, [px(ox + 1.9, oz + 2.0, H + 14), px(ox + 3.5, oz + 2.0, H + 14), px(ox + 3.5, oz + 2.0, H), px(ox + 1.9, oz + 2.0, H)], '#4a2f1b');     // باب الحظيرة
+    bx(ox + .85, ox + 4.55, oz + .4, oz + 2.15, 22, 27, '#b8392c', '#9c2f24', '#7a241b', H);                                                            // السقف
+    for (i = 0; i < 3; i++) bx(ox + 5.2 + i * .75, ox + 5.85 + i * .75, oz + .7, oz + 1.3, 0, 6 + (i % 2) * 3, '#e3c95f', '#c9ae45', '#a58c35', H);       // بالات قش
+    trough(ox + 5.2, oz + 1.9, 2.2, false); trough(ox + 7.9, oz + 1.9, 1.2, true);
+    list = cows.slice().sort(function (p, q2) { return (p.x + p.z) - (q2.x + q2.z); }); list.forEach(function (c) { drawBovine(c, false); });
+    fenceRun(X0, Zm, ox + 4.2, Zm); fenceRun(ox + 5.5, Zm, X1, Zm);
+    // ---- نصف الجاموس: مظلة خشبية + أحواض
+    bx(ox + .9, ox + 4.6, Zm + .5, Zm + .62, 0, 20, '#a9743f', '#9a6736', '#7d5230', H);
+    [ox + .95, ox + 4.55].forEach(function (x) { [Zm + .55, Zm + 1.85].forEach(function (z) { var p = px(x, z, H); ln(ctx, p, [p[0], p[1] - 22], '#6e4a28', 3.2); }); });
+    bx(ox + .75, ox + 4.8, Zm + .4, Zm + 2.0, 22, 25, '#8d5230', '#784426', '#5f351d', H);
+    for (i = 0; i < 2; i++) bx(ox + 1.2 + i * 1.2, ox + 2.0 + i * 1.2, Zm + .75, Zm + 1.35, 0, 6, '#e3c95f', '#c9ae45', '#a58c35', H);
+    trough(ox + 1.2, Zm + 2.3, 2.4, true);
+    for (i = 0; i < Math.min(c2.milk, 4); i++) { q = px(ox + 9.1, oz + 7.1 + i * .3, H); ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(q[0], q[1] + .6, 3.4, 1.3, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#c9ced3'; ctx.fillRect(q[0] - 2.6, q[1] - 7, 5.2, 7); ctx.fillStyle = '#9aa0a6'; ctx.fillRect(q[0] - 2.6, q[1] - 7, 5.2, 1.4); ctx.fillStyle = '#e9f1f6'; ctx.fillRect(q[0] - 1.6, q[1] - 8.2, 3.2, 1.4); }
+    list = buffs.slice().sort(function (p, q2) { return (p.x + p.z) - (q2.x + q2.z); }); list.forEach(function (c) { drawBovine(c, true); });
     fenceRun(X1, Z0, X1, oz + 2); fenceRun(X1, oz + 3, X1, Zm); fenceRun(X1, Zm, X1, oz + 7); fenceRun(X1, oz + 8, X1, Z1);
     fenceRun(X0, Z1, X1, Z1);
   }
@@ -1012,6 +1092,7 @@
     }
     n.push({ k: 'house', x: HS.x, z: HS.z, s: hs });
     var RR = RZ(); if (RR) n.push({ k: 'pen', x: RR.ox, z: RR.oz, s: RR.ox + RR.oz + 10, big: true });
+    var RR2 = RZ2(); if (RR2) n.push({ k: 'pen2', x: RR2.ox, z: RR2.oz, s: RR2.ox + RR2.oz + 10, big: true });
     n.push({ k: 'station', x: -14, z: -20, s: -33, big: true });
     BLD.forEach(function (B) { n.push({ k: 'bld', x: B.x, z: B.z, def: B, s: B.x + B.z + B.w + B.d - .5, big: true }); });
     n.push({ k: 'mill', x: 16, z: -29, s: 16 - 29, big: true });
@@ -1052,6 +1133,7 @@
     });
     var RB = RZ(); if (RB && G.data.coop.eggs > 0) out.push({ kind: 'egg', cx: 0, cz: 0, n: G.data.coop.eggs, x: RB.ox + 9.2, z: RB.oz + 2.5, ox: 0 });
     if (RB && G.data.coop.milk > 0) out.push({ kind: 'milk', cx: 0, cz: 0, n: G.data.coop.milk, x: RB.ox + 9.2, z: RB.oz + 7.5, ox: 0 });
+    var RB2 = RZ2(); if (RB2 && G.data.coop2.milk > 0) out.push({ kind: 'milk2', cx: 0, cz: 0, n: G.data.coop2.milk, x: RB2.ox + 9.2, z: RB2.oz + 7.5, ox: 0 });
     badges = out;
   }
   function drawBadges() {
@@ -1064,7 +1146,7 @@
       ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 30, 12, 3.5, 0, 0, 7); ctx.fill();
       poly(ctx, [[-7, 15], [0, 25], [7, 15]], '#d9a93f');
       ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.fillStyle = lg(ctx, -19, 19, '#fffaf0', b.kind === 'water' ? '#cfeaf8' : b.kind === 'plant' ? '#d8f0b8' : b.kind === 'hoe' ? '#e6c9a0' : '#f3e2b0'); ctx.fill(); ctx.strokeStyle = '#d9a93f'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'egg' ? '🥚' : b.kind === 'milk' ? '🥛' : b.kind === 'water' ? '💧' : b.kind === 'plant' ? b.icon : b.kind === 'hoe' ? '⛏️' : '🧺', 0, 1);
+      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'egg' ? '🥚' : (b.kind === 'milk' || b.kind === 'milk2') ? '🥛' : b.kind === 'water' ? '💧' : b.kind === 'plant' ? b.icon : b.kind === 'hoe' ? '⛏️' : '🧺', 0, 1);
       ctx.fillStyle = '#3b2a14'; ctx.beginPath(); ctx.arc(14, -14, 8.5, 0, 7); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(b.n > 99 ? '99+' : b.n, 14, -13.5);
       ctx.restore();
@@ -1126,6 +1208,7 @@
     } else if (o.k === 'station') { drawStation();
     } else if (o.k === 'mall') { q = px(o.x, o.z, 0); ctx.drawImage(spr.mall, q[0] - 250, q[1] - 200, 520, 470);
     } else if (o.k === 'pen') { drawRanch();
+    } else if (o.k === 'pen2') { drawRanch2();
     } else if (o.k === 'house') { q = px(o.x, o.z, ELEV); ctx.drawImage(spr.house, q[0] - 150, q[1] - 232, 300, 370); }
     else sign(o);
   }
@@ -1204,7 +1287,7 @@
   World.render = function () {
     if (!ctx) return;
     var now = Date.now(), dt = Math.min(.05, (now - last) / 1000 || .016), i, o, q, k, cs, W2, H2, L, Rr, Tp, Bt;
-    last = now; time += dt; stepTrain(dt); stepVeh(dt); stepWalkers(dt); stepFarmer(dt); stepHens(dt);
+    last = now; time += dt; stepTrain(dt); stepVeh(dt); stepWalkers(dt); stepFarmer(dt); stepHens(dt); stepHens2(dt);
     if (cv.clientWidth !== VW || cv.clientHeight !== VH) resize();
     if (needCache) { buildCache(); needCache = false; }
     if (needObjs) { rebuild(); needObjs = false; }

@@ -58,7 +58,7 @@
         if (count() < 2) pinch = null;
         if (allowTap && wasSingle && !moved) {
           var bd = W.badgeAt(e.clientX, e.clientY);
-          if (bd) { cb.onBadge(bd); return; }
+          if (bd && !(FW.UI && FW.UI.pick)) { cb.onBadge(bd); return; }   // أثناء اختيار أرض الحظيرة نتجاهل الأزرار العائمة
           var t = W.tileFromClient(e.clientX, e.clientY);
           if (t) { W.setCursor(t.x, t.z); cb.onTap(t.x, t.z); }
         }
