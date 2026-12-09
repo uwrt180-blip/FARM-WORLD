@@ -138,7 +138,7 @@
             'data-act="sell" data-id="' + id + '">بيع الكل ‎' + n * c.price + '🪙</button></div>';
         }).join('');
       } else if (s.tab === 'farm') {
-        var cp = d.coop, c2 = d.coop2;
+        var cp = d.coop, c2 = d.coop2, c3 = d.coop3;
         h = '<div class="row"><div class="ic">🐔</div><div class="info"><b>حظيرة الدجاج</b><small>الدجاج ' + cp.hens + ' / ' + C.PEN_MAX +
           ' • كل دجاجة تبيض بيضة كل ' + C.EGG_SEC + ' ثانية • السعر ' + C.HEN_COST + ' 🪙</small></div>' +
           '<button class="btn gold" ' + (cp.hens >= C.PEN_MAX || d.coins < C.HEN_COST ? 'disabled ' : '') + 'data-act="buyhen">شراء دجاجة</button></div>' +
@@ -162,7 +162,17 @@
           '<div class="row"><div class="ic">🥛</div><div class="info"><b>حليب البقر والجاموس: ' + c2.milk + ' • جاهز للبيع: ' + d.milk2Stock + '</b><small>سعر الوحدة ' + C.MILK2_PRICE + ' 🪙</small></div>' +
           '<button class="btn" ' + (c2.milk ? '' : 'disabled ') + 'data-act="collectmilk2">جمع</button>' +
           '<button class="btn gold" ' + (d.milk2Stock ? '' : 'disabled ') + 'data-act="sellmilk2">بيع ‎' + d.milk2Stock * C.MILK2_PRICE + '🪙</button></div>' +
-          '<div class="row"><button class="btn wide" data-act="moveranch2">📍 ' + (d.ranch2 ? 'نقل حظيرة البقر والجاموس إلى أرض أخرى' : 'تخصيص أرض لحظيرة البقر والجاموس') + '</button></div>';
+          '<div class="row"><button class="btn wide" data-act="moveranch2">📍 ' + (d.ranch2 ? 'نقل حظيرة البقر والجاموس إلى أرض أخرى' : 'تخصيص أرض لحظيرة البقر والجاموس') + '</button></div>' +
+          '<div class="row"><div class="ic">🐑</div><div class="info"><b>حظيرة النعاج</b><small>النعاج ' + c3.sheep + ' / ' + C.SHEEP_MAX +
+          ' • كل نعجة تعطي صوفاً كل ' + C.WOOL_SEC + ' ثانية • السعر ' + C.SHEEP_COST + ' 🪙</small></div>' +
+          '<button class="btn gold" ' + (c3.sheep >= C.SHEEP_MAX || d.coins < C.SHEEP_COST ? 'disabled ' : '') + 'data-act="buysheep">شراء نعجة</button></div>' +
+          '<div class="row"><div class="ic">🦤</div><div class="info"><b>حظيرة النعام</b><small>النعام ' + c3.ostr + ' / ' + C.OSTR_MAX +
+          ' • كل نعامة تبيض كل ' + C.OEGG_SEC + ' ثانية • السعر ' + C.OSTR_COST + ' 🪙</small></div>' +
+          '<button class="btn gold" ' + (c3.ostr >= C.OSTR_MAX || d.coins < C.OSTR_COST ? 'disabled ' : '') + 'data-act="buyostr">شراء نعامة</button></div>' +
+          '<div class="row"><div class="ic">🧶</div><div class="info"><b>صوف: ' + c3.wool + ' • بيض نعام: ' + c3.oeggs + '</b><small>جاهز للبيع: صوف ' + d.stock3.wool + ' • بيض ' + d.stock3.oeggs + '</small></div>' +
+          '<button class="btn" ' + (c3.wool + c3.oeggs ? '' : 'disabled ') + 'data-act="collectprod3">جمع</button>' +
+          '<button class="btn gold" ' + (d.stock3.wool + d.stock3.oeggs ? '' : 'disabled ') + 'data-act="sellprod3">بيع ‎' + (d.stock3.wool * C.WOOL_PRICE + d.stock3.oeggs * C.OEGG_PRICE) + '🪙</button></div>' +
+          '<div class="row"><button class="btn wide" data-act="moveranch3">📍 ' + (d.ranch3 ? 'نقل حظيرة النعاج والنعام إلى أرض أخرى' : 'تخصيص أرض لحظيرة النعاج والنعام') + '</button></div>';
       } else {
         var cx, cz, cells = '';
         for (cz = -1; cz <= 1; cz++) for (cx = -1; cx <= 1; cx++) {
@@ -206,6 +216,11 @@
     else if (a === 'moveranch') { UI.closeModal(); UI.pick = 1; UI.toast('اضغط على الأرض التي تريدها لحظيرة الدجاج والماعز 📍'); }
     else if (a === 'moveranch2') { UI.closeModal(); UI.pick = 2; UI.toast('اضغط على الأرض التي تريدها لحظيرة البقر والجاموس 📍'); }
     else if (a === 'buycow' || a === 'buybuff') { if (!G.data.ranch2) UI.askRanch2(a); else { r = a === 'buycow' ? G.buyCow() : G.buyBuff(); UI.toast(r.msg); } }
+    else if (a === 'moveranch3') { UI.closeModal(); UI.pick = 3; UI.toast('اضغط على الأرض التي تريدها لحظيرة النعاج والنعام 📍'); }
+    else if (a === 'buysheep') { if (!G.data.ranch3) UI.toast('لا توجد أرض فارغة: خصّص أرضاً من زر 📍 أولاً'); else { r = G.buySheep(); UI.toast(r.msg); } }
+    else if (a === 'buyostr') { if (!G.data.ranch3) UI.toast('لا توجد أرض فارغة: خصّص أرضاً من زر 📍 أولاً'); else { r = G.buyOstrich(); UI.toast(r.msg); } }
+    else if (a === 'collectprod3') { r = G.collectProd3(); UI.toast(r.msg); }
+    else if (a === 'sellprod3') { r = G.sellProd3(); UI.toast(r.msg); }
     else if (a === 'collectmilk2') { r = G.collectMilk2(); UI.toast(r.msg); }
     else if (a === 'sellmilk2') { r = G.sellMilk2(); UI.toast(r.msg); }
     else if (a === 'buyland') { UI.askBuyLand(+b.getAttribute('data-cx'), +b.getAttribute('data-cz')); }
@@ -238,7 +253,7 @@
     if (UI.pick) {                                   // وضع اختيار أرض الحظيرة
       var pc = Grid.chunkOf(x, z), which = UI.pick; UI.pick = false;
       if (!pc || !G.isOwned(x, z) || (pc.cx === 0 && pc.cz === 0)) { UI.toast('اختر أرضاً تملكها (غير البيت)'); return; }
-      UI.confirm('📍 أرض الحظيرة', 'سيُحذف ما فيها من حراثة ومحاصيل وتصير نصفين: ' + (which === 2 ? 'بقر وجاموس' : 'دجاج وماعز') + '. متأكد؟', 'نعم، انقل', function () {
+      UI.confirm('📍 أرض الحظيرة', 'سيُحذف ما فيها من حراثة ومحاصيل وتصير نصفين: ' + (which === 3 ? 'نعاج ونعام' : which === 2 ? 'بقر وجاموس' : 'دجاج وماعز') + '. متأكد؟', 'نعم، انقل', function () {
         var rr = G.setRanch(pc.cx, pc.cz, which); UI.toast(rr.msg); UI.closeModal();
       });
       return;
@@ -252,6 +267,7 @@
   UI.onBadge = function (b) {
     if (b.kind === 'egg') { var er = G.collectEggs(); UI.toast(er.msg); return; }
     if (b.kind === 'milk') { var mr = G.collectMilk(); UI.toast(mr.msg); return; }
+    if (b.kind === 'prod3') { var p3 = G.collectProd3(); UI.toast(p3.msg); return; }
     if (b.kind === 'milk2') { var m2 = G.collectMilk2(); UI.toast(m2.msg); return; }
     var n = G.applyChunk(b.kind, b.cx, b.cz);
     if (b.kind === 'hoe') { UI.toast(n ? 'تم حرث ' + n + ' مربع ⛏️' : 'لا يوجد ما يُحرث'); return; }

@@ -18,8 +18,8 @@ button:disabled { opacity: .45; cursor: default; }
 .tool .ic { font-size: 25px; line-height: 1.1; } .tool .lb { font-size: 12px; font-weight: 800; color: #5a4220; }
 .tool.active { background: linear-gradient(#ffe9a0, #f4bf3f); border-color: #d08a14; transform: translateY(-7px) scale(1.05); box-shadow: 0 8px 14px rgba(0,0,0,.35); }
 
-#seedbar { position: fixed; left: 0; right: 0; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 84px); display: flex; justify-content: center; gap: 8px; }
-.seed { position: relative; display: flex; align-items: center; gap: 5px; padding: 7px 12px; border-radius: 16px; background: rgba(255,250,235,.95); border: 2px solid #e0cfa2; box-shadow: 0 3px 8px rgba(0,0,0,.28); font-weight: 800; color: #5a4220; }
+#seedbar { flex-wrap: wrap; padding: 0 6px; position: fixed; left: 0; right: 0; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 84px); display: flex; justify-content: center; gap: 8px; }
+.seed { position: relative; display: flex; align-items: center; gap: 4px; padding: 5px 9px; border-radius: 16px; background: rgba(255,250,235,.95); border: 2px solid #e0cfa2; box-shadow: 0 3px 8px rgba(0,0,0,.28); font-weight: 800; color: #5a4220; }
 .seed .ic { font-size: 20px; } .seed .lb { font-size: 13px; }
 .seed i { font-style: normal; font-size: 12px; min-width: 20px; padding: 1px 6px; border-radius: 10px; background: #3b2a14; color: #fff; }
 .seed.active { background: linear-gradient(#e6f7c8, #b5df7a); border-color: #4f9a2f; }
