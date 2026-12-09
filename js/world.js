@@ -352,6 +352,8 @@
   function trainCars() {
     var u = tr.u, out = [], i, c;
     for (i = 0; i < 6; i++) { c = trainPos(u - i * 1.8); c.i = i; c.s = c.x + c.z; out.push(c); }
+    out = out.concat(roadCars());
+    walkers.forEach(function (w) { if (!w.hid) out.push(w); });
     return out.sort(function (a, b) { return a.s - b.s; });
   }
   function drawCar(c) {
@@ -408,6 +410,167 @@
     poly(ctx, sq(a - .2, b + .2), null, '#4b4f55', 2.2); poly(ctx, sq(a + .2, b - .2), null, '#4b4f55', 2.2);
   }
 
+
+  /* ---------- الشارع العريض بدل النهر + السيارات ---------- */
+  function sqPos(u, a, b) {
+    var T = b - a, L4 = 4 * T, side, t;
+    u = ((u % L4) + L4) % L4; side = Math.floor(u / T); t = u - side * T;
+    if (side === 0) return { x: a + t, z: a, ax: 'x', dir: 1 };
+    if (side === 1) return { x: b, z: a + t, ax: 'z', dir: 1 };
+    if (side === 2) return { x: b - t, z: b, ax: 'x', dir: -1 };
+    return { x: a, z: b - t, ax: 'z', dir: -1 };
+  }
+  var CARCOL = ['#d94b3a', '#2f6ea5', '#f0c53a', '#3f9a5a', '#e8e8e8', '#7a4aa0', '#e07b2a', '#2b2b2b'];
+  function roadCars() {
+    var out = [], i, c, ccw, a, b, L, u, k;
+    for (i = 0; i < 12; i++) {
+      ccw = i % 2; k = i >> 1; a = ccw ? -12.3 : -14.7; b = ccw ? 22.3 : 24.7; L = 4 * (b - a);
+      u = k * L / 6 + time * (ccw ? 2.1 : 2.6);
+      c = ccw ? sqPos(L - (u % L), a, b) : sqPos(u, a, b);
+      if (ccw) c.dir = -c.dir;
+      c.kind = 'v'; c.big = i % 5 === 4; c.col = c.big ? '#f4f1e6' : CARCOL[(i * 3 + k) % CARCOL.length]; c.s = c.x + c.z;
+      out.push(c);
+    }
+    return out;
+  }
+  function drawVeh(c) {
+    var L = c.big ? .95 : .62, Wd = .3, h = c.big ? 26 : 15, b = 2.5, hw = c.big ? 14 : 8,
+        x0 = c.ax === 'x' ? c.x - L : c.x - Wd, x1 = c.ax === 'x' ? c.x + L : c.x + Wd,
+        z0 = c.ax === 'z' ? c.z - L : c.z - Wd, z1 = c.ax === 'z' ? c.z + L : c.z + Wd;
+    poly(ctx, [px(x0 + .1, z1 + .1, 0), px(x1 + .1, z1 + .1, 0), px(x1 + .1, z0 + .1, 0), px(x0 + .1, z0 + .1, 0)], 'rgba(0,0,0,.22)');
+    poly(ctx, [px(x0, z1, h), px(x1, z1, h), px(x1, z1, b), px(x0, z1, b)], c.col, 'rgba(0,0,0,.35)', .8);
+    poly(ctx, [px(x1, z1, h), px(x1, z0, h), px(x1, z0, b), px(x1, z1, b)], c.col, 'rgba(0,0,0,.35)', .8);
+    poly(ctx, [px(x1, z1, h), px(x1, z0, h), px(x1, z0, b), px(x1, z1, b)], 'rgba(0,0,0,.28)');
+    poly(ctx, [px(x0, z0, h), px(x1, z0, h), px(x1, z1, h), px(x0, z1, h)], c.col, 'rgba(0,0,0,.3)', .8);
+    poly(ctx, [px(x0, z0, h), px(x1, z0, h), px(x1, z1, h), px(x0, z1, h)], 'rgba(255,255,255,.2)');
+    poly(ctx, [px(x0 + .12, z1, h - 2), px(x1 - .12, z1, h - 2), px(x1 - .12, z1, h - hw), px(x0 + .12, z1, h - hw)], '#26384a');
+    poly(ctx, [px(x1, z1 - .12, h - 2), px(x1, z0 + .12, h - 2), px(x1, z0 + .12, h - hw), px(x1, z1 - .12, h - hw)], '#1c2b3a');
+  }
+
+  /* ---------- الناس ---------- */
+  var WR = [
+    { p: [[10.5, 10.5], [10.5, -.5], [-20, -.5], [-20, -21.2], [-27, -21.2], [-27, -22.4]], mall: 1 },
+    { p: [[-.5, 10.5], [-.5, -20.5], [-27, -20.5], [-27, -22.4]], mall: 1 },
+    { p: [[-.5, -.5], [10.5, -.5], [10.5, 10.5], [-.5, 10.5]], loop: 1 },
+    { p: [[5, 7.6], [5, 10.5], [10.5, 10.5]] },
+    { p: [[-.5, 20.5], [-.5, 10.5], [10.5, 10.5], [10.5, 20.5]] }
+  ], walkers = [], SKIN = ['#e0b48a', '#c98f62', '#f1c9a0'], WCOL = ['#d94b3a', '#2f6ea5', '#f0c53a', '#3f9a5a', '#7a4aa0', '#e07b2a', '#e8e8e8', '#c2417a'];
+  function initWalkers() {
+    var r = rng(55), defs = [[0, 3], [1, 3], [2, 4], [3, 2], [4, 3]], i, k, R, w, j, len;
+    WR.forEach(function (R) { R.len = 0; R.cum = [0]; for (j = 1; j < R.p.length; j++) { R.len += Math.abs(R.p[j][0] - R.p[j - 1][0]) + Math.abs(R.p[j][1] - R.p[j - 1][1]); R.cum.push(R.len); } if (R.loop) { R.len += Math.abs(R.p[0][0] - R.p[R.p.length - 1][0]) + Math.abs(R.p[0][1] - R.p[R.p.length - 1][1]); } });
+    defs.forEach(function (d) {
+      for (k = 0; k < d[1]; k++) {
+        R = WR[d[0]];
+        walkers.push({ r: R, d: r() * R.len, s: 0, dir: R.loop ? (k % 2 ? 1 : -1) : (r() > .5 ? 1 : -1), v: .45 + r() * .35, dw: 0, c: WCOL[Math.floor(r() * WCOL.length)], hc: r() > .5 ? '#3a2a1c' : '#1f1f1f', sk: SKIN[Math.floor(r() * 3)], ph: r() * 6, kind: 'w', x: 0, z: 0, h: 0, hid: false });
+      }
+    });
+  }
+  function wPos(w) {
+    var R = w.r, s = w.d, P = R.p, n = P.length, j, a, b, d, t;
+    for (j = 0; j < (R.loop ? n : n - 1); j++) {
+      a = P[j]; b = P[(j + 1) % n]; d = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+      if (s <= (R.cum[j] || 0) + d || j === (R.loop ? n : n - 1) - 1) { t = Math.max(0, Math.min(1, (s - (R.cum[j] || 0)) / d)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+    }
+    return P[0];
+  }
+  function stepWalkers(dt) {
+    walkers.forEach(function (w) {
+      var R = w.r, q, e;
+      if (w.dw > 0) { w.dw -= dt; if (w.dw <= 0) w.hid = false; }
+      else {
+        w.d += w.dir * w.v * dt;
+        if (R.loop) w.d = ((w.d % R.len) + R.len) % R.len;
+        else if (w.d >= R.len || w.d <= 0) { w.hid = !!(R.mall && w.d >= R.len); w.d = w.d <= 0 ? 0 : R.len; w.dir = -w.dir; w.dw = 3 + Math.random() * 5; }
+      }
+      q = wPos(w); w.x = q[0]; w.z = q[1]; w.s = w.x + w.z;
+      e = Math.max(LD0 - w.x, w.x - LD1, LD0 - w.z, w.z - LD1, 0); w.h = ELEV * (1 - Math.min(e, 1));
+    });
+  }
+  function drawWalker(w) {
+    var q = px(w.x, w.z, w.h), sw = Math.sin(time * 7 + w.ph) * 2.4;
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.5, 1.5); ctx.translate(-q[0], -q[1]);
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(q[0], q[1] + 1, 4.5, 1.8, 0, 0, 7); ctx.fill();
+    ln(ctx, [q[0] - 1.4, q[1] - 7], [q[0] - 1.4 + sw * .5, q[1]], '#2e3440', 2.2); ln(ctx, [q[0] + 1.4, q[1] - 7], [q[0] + 1.4 - sw * .5, q[1]], '#2e3440', 2.2);
+    ctx.fillStyle = w.c; ctx.fillRect(q[0] - 3.2, q[1] - 16, 6.4, 10);
+    ctx.fillStyle = w.sk; ctx.beginPath(); ctx.arc(q[0], q[1] - 19.5, 3.2, 0, 7); ctx.fill();
+    ctx.fillStyle = w.hc; ctx.beginPath(); ctx.arc(q[0], q[1] - 20.4, 3.3, 3.3, 6.1); ctx.fill();
+    ctx.restore();
+  }
+  function drawActor(c) { if (c.kind === 'w') drawWalker(c); else if (c.kind === 'v') drawVeh(c); else drawCar(c); }
+
+  /* ---------- المصانع والطاحونة ---------- */
+  var BLD = [
+    { x: -16, z: -31, w: 7, d: 6, h: 60, label: 'مصنع الأعلاف', wall: ['#e1dbc9', '#b9b29d', '#bdb7a4', '#938d7a'], roof: '#8a8f96', chim: [[1.4, 1.4], [3, 1.4]] },
+    { x: -6, z: -31, w: 8, d: 6, h: 52, label: 'مصنع الألبان', wall: ['#d5e5ee', '#a5bccb', '#abc0cf', '#7f96a6'], roof: '#9aa3ab', chim: [[2, 2]] },
+    { x: 5, z: -31, w: 6, d: 7, h: 66, label: 'مصنع التعليب', wall: ['#cf7753', '#9e4f36', '#aa5c3f', '#7c3b28'], roof: '#7d7f83', chim: [[1.2, 2], [2.6, 2]] },
+    { x: 23, z: -30, w: 4, d: 4, h: 42, label: 'مخزن الحبوب', wall: ['#e8d9a8', '#c4b27a', '#cdbb84', '#9d8c5c'], roof: '#a2573a', chim: [] }
+  ];
+  function bSprite(B) {
+    var w = B.w, d = B.d, Hh = B.h, Wd = (w + d) * HW + 40, Ht = (w + d) * HH + Hh + 110, Ox = d * HW + 20, Oy = Hh + 90, chim = [];
+    var c = mk(Wd, Ht, function (g) {
+      var k;
+      function p(x, z, h) { return [Ox + (x - z) * HW, Oy + (x + z) * HH - (h || 0)]; }
+      function pl(pn, a, h) { return pn === 'z' ? p(a, d, h) : p(w, a, h); }
+      g.fillStyle = 'rgba(0,0,0,.16)'; poly(g, [p(0, d, 0), p(w, d, 0), p(w, 0, 0), p(w + .6, 0, 0), p(w + .6, d + .6, 0), p(0, d + .6, 0)], 'rgba(0,0,0,.16)');
+      poly(g, [p(0, d, Hh), p(w, d, Hh), p(w, d, 0), p(0, d, 0)], lg(g, p(0, d, Hh)[1], p(0, d, 0)[1], B.wall[0], B.wall[1]), 'rgba(0,0,0,.3)', 1);
+      poly(g, [p(w, d, Hh), p(w, 0, Hh), p(w, 0, 0), p(w, d, 0)], lg(g, p(w, d, Hh)[1], p(w, 0, 0)[1], B.wall[2], B.wall[3]), 'rgba(0,0,0,.3)', 1);
+      poly(g, [p(0, 0, Hh), p(w, 0, Hh), p(w, d, Hh), p(0, d, Hh)], B.roof, 'rgba(0,0,0,.3)', 1);
+      [['z', w], ['x', d]].forEach(function (f) { for (k = .6; k < f[1] - .7; k += 1.1) poly(g, [pl(f[0], k, Hh - 10), pl(f[0], k + .7, Hh - 10), pl(f[0], k + .7, Hh - 24), pl(f[0], k, Hh - 24)], '#8fb8d0', '#3a3a3a', 1); });
+      poly(g, [pl('z', w / 2 - 1, Hh * .5), pl('z', w / 2 + 1, Hh * .5), pl('z', w / 2 + 1, 0), pl('z', w / 2 - 1, 0)], '#5a6068', '#2a2a2a', 1.2);
+      for (k = 1; k < 5; k++) ln(g, pl('z', w / 2 - 1, Hh * .5 * k / 5), pl('z', w / 2 + 1, Hh * .5 * k / 5), 'rgba(0,0,0,.35)', 1);
+      B.chim.forEach(function (c) {
+        var q = p(c[0], c[1], Hh), gr = g.createLinearGradient(q[0] - 6, 0, q[0] + 6, 0); gr.addColorStop(0, '#b0614a'); gr.addColorStop(1, '#6e3626');
+        g.fillStyle = gr; g.fillRect(q[0] - 6, q[1] - 42, 12, 42); g.fillStyle = '#3a2a24'; g.beginPath(); g.ellipse(q[0], q[1] - 42, 6, 2.4, 0, 0, 7); g.fill();
+        g.fillStyle = '#e9d28a'; g.fillRect(q[0] - 6, q[1] - 30, 12, 3); chim.push([q[0] - Ox, q[1] - 42 - Oy]);
+      });
+      poly(g, [pl('z', .5, Hh + 15), pl('z', w - .5, Hh + 15), pl('z', w - .5, Hh + 2), pl('z', .5, Hh + 2)], '#2b3a4a', '#e9d28a', 1.2);
+      var a = pl('z', .5, Hh + 15);
+      g.save(); g.translate(a[0], a[1]); g.transform(1, .5, 0, 1, 0, 0); g.fillStyle = '#ffe9a0'; g.font = 'bold 10px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(B.label, (w - 1) * HW / 2, 6.5); g.restore();
+    });
+    B.spr = { c: c, ox: Ox, oy: Oy, W: Wd, H: Ht, chim: chim };
+  }
+  function drawBld(o) {
+    var S = o.def.spr, q = px(o.x, o.z, 0), i, k, t;
+    ctx.drawImage(S.c, q[0] - S.ox, q[1] - S.oy, S.W, S.H);
+    for (i = 0; i < S.chim.length; i++) for (k = 0; k < 3; k++) {
+      t = (time * .5 + k / 3 + i * .27) % 1; ctx.globalAlpha = (1 - t) * .55; ctx.fillStyle = '#e9e9e9';
+      ctx.beginPath(); ctx.arc(q[0] + S.chim[i][0] + t * 14, q[1] + S.chim[i][1] - 4 - t * 46, 3 + t * 7, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawMill(o) {
+    var q = px(o.x + .5, o.z + .5, 0), k, ang, gr = ctx.createLinearGradient(q[0] - 20, 0, q[0] + 20, 0), hx = q[0], hy = q[1] - 100;
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.6, 1.6); ctx.translate(-q[0], -q[1]);
+    gr.addColorStop(0, '#e6d8b4'); gr.addColorStop(.6, '#c8b68a'); gr.addColorStop(1, '#8f7e58');
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(q[0] + 12, q[1] + 3, 30, 9, 0, 0, 7); ctx.fill();
+    poly(ctx, [[q[0] - 22, q[1]], [q[0] + 22, q[1]], [q[0] + 13, q[1] - 92], [q[0] - 13, q[1] - 92]], gr, '#6e5d3c', 1.2);
+    for (k = 1; k < 6; k++) ln(ctx, [q[0] - 22 + k * 1.5 + 0, q[1] - k * 15], [q[0] + 22 - k * 1.5, q[1] - k * 15], 'rgba(90,70,40,.35)', 1);
+    poly(ctx, [[q[0] - 6, q[1]], [q[0] + 6, q[1]], [q[0] + 6, q[1] - 20], [q[0] - 6, q[1] - 20]], '#5a3a22', '#2a1a0c', 1);
+    poly(ctx, [[q[0] - 7, q[1] - 56], [q[0] + 7, q[1] - 56], [q[0] + 7, q[1] - 68], [q[0] - 7, q[1] - 68]], '#7fb4d0', '#3a2a1c', 1);
+    poly(ctx, [[q[0] - 17, q[1] - 92], [q[0] + 17, q[1] - 92], [q[0], q[1] - 120]], '#b3412d', '#6e2a1c', 1.2);
+    for (k = 0; k < 4; k++) {
+      ang = time * .7 + k * Math.PI / 2; var dx = Math.cos(ang), dy = Math.sin(ang), nx = -dy, ny = dx;
+      ln(ctx, [hx, hy], [hx + dx * 50, hy + dy * 50], '#6b4a2b', 3);
+      poly(ctx, [[hx + dx * 10 + nx * 2, hy + dy * 10 + ny * 2], [hx + dx * 50 + nx * 2, hy + dy * 50 + ny * 2], [hx + dx * 50 + nx * 12, hy + dy * 50 + ny * 12], [hx + dx * 10 + nx * 12, hy + dy * 10 + ny * 12]], '#f3ead0', '#8a6a3a', 1);
+    }
+    ctx.fillStyle = '#4a3220'; ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  function drawRoad() {
+    var bank = sq(BK0, BK1), riv = sq(RV0, RV1), t;
+    poly(ctx, bank, lg(ctx, bank[0][1], bank[2][1], '#78a843', '#4d7f2f'));
+    poly(ctx, riv, null, '#b9b5a8', 14);
+    poly(ctx, riv, lg(ctx, riv[0][1], riv[2][1], '#6d7075', '#55585d'));
+    poly(ctx, sq(RV0 + .4, RV1 - .4), null, 'rgba(255,255,255,.75)', 2);
+    poly(ctx, sq(LD0 - .4, LD1 + .4), null, 'rgba(255,255,255,.75)', 2);
+    ctx.save(); ctx.setLineDash([12, 9]); poly(ctx, sq(-13.5, 23.5), null, '#e9d98c', 2.2); ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3; ctx.beginPath();
+    for (t = -15.6; t <= -11.4; t += .6) { var q = px(t, -1.1, 0), e = px(t, .1, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]); }
+    for (t = -15.6; t <= -11.4; t += .6) { q = px(-1.1, t, 0); e = px(.1, t, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]); }
+    ctx.stroke();
+    poly(ctx, [px(-19, -33, 0), px(30, -33, 0), px(30, -21.6, 0), px(-19, -21.6, 0)], lg(ctx, px(-19, -33, 0)[1], px(30, -21.6, 0)[1], '#aaa89b', '#929083'), '#8a887c', 2);
+  }
+
   /* ---------- الكاش الثابت: الأرض والمنحدرات ---------- */
   function face(g, a, len, slope, pal, seed) {
     var r = rng(seed * 7 + 3), i, x;
@@ -441,8 +604,8 @@
       ax = Grid.isCanal(x); az = Grid.isCanal(z); if (!ax && !az) continue;
       q = px(x, z, ELEV); g.drawImage(spr[ax && az ? 'r2' : ax ? 'r1' : 'r0'], q[0] - OX, q[1] - OY, SW, SH);
     }
-    face(g, px(LD0, LD1, ELEV), (LD1 - LD0) * 32, .5, ['#7a5733', '#4a3119'], 1);
-    face(g, px(LD1, LD1, ELEV), (LD1 - LD0) * 32, -.5, ['#5e4226', '#33210f'], 2);
+    face(g, px(LD0, LD1, ELEV), (LD1 - LD0) * 32, .5, ['#aaa699', '#7d796c'], 1);
+    face(g, px(LD1, LD1, ELEV), (LD1 - LD0) * 32, -.5, ['#8e8a7c', '#625e52'], 2);
   }
 
   function rebuild() {
@@ -459,8 +622,10 @@
       if (r < .075) { k = hash(z, x); n.push({ k: 'tree', x: x, z: z, v: k < .3 ? 1 : k < .6 ? 0 : k < .78 ? 2 : 3, s: x + z }); }
     }
     n.push({ k: 'house', x: HS.x, z: HS.z, s: hs });
-    n.push({ k: 'station', x: -14, z: -20, s: -33 });
-    n.push({ k: 'mall', x: MALL.x, z: MALL.z, s: MALL.x + MALL.z + MALL.w + MALL.d - .5 });
+    n.push({ k: 'station', x: -14, z: -20, s: -33, big: true });
+    BLD.forEach(function (B) { n.push({ k: 'bld', x: B.x, z: B.z, def: B, s: B.x + B.z + B.w + B.d - .5, big: true }); });
+    n.push({ k: 'mill', x: 16, z: -29, s: 16 - 29, big: true });
+    n.push({ k: 'mall', x: MALL.x, z: MALL.z, s: MALL.x + MALL.z + MALL.w + MALL.d - .5, big: true });
     for (z = -1; z <= 1; z++) for (x = -1; x <= 1; x++) {
       if (d.chunks.indexOf(Grid.ckey(x, z)) >= 0) continue;
       c = G.canBuyChunk(x, z); n.push({ k: 'sign', x: x * 11 + 5, z: z * 11 + 5, buy: !!c.adjacent, price: G.landPrice(), s: x * 11 + z * 11 + 10 });
@@ -564,6 +729,8 @@
     } else if (o.k === 'tree') {
       q = px(o.x + .5, o.z + .5, ELEV); k = Math.sin(time * 1.1 + o.x * .9 + o.z) * .018;
       ctx.save(); ctx.translate(q[0], q[1]); ctx.transform(1, 0, k, 1, 0, 0); var sc = o.sc || 1; ctx.drawImage(spr['t' + o.v], -55 * sc, -122 * sc, 110 * sc, 140 * sc); ctx.restore();
+    } else if (o.k === 'bld') { drawBld(o);
+    } else if (o.k === 'mill') { drawMill(o);
     } else if (o.k === 'station') { drawStation();
     } else if (o.k === 'mall') { q = px(o.x, o.z, 0); ctx.drawImage(spr.mall, q[0] - 250, q[1] - 200, 520, 470);
     } else if (o.k === 'house') { q = px(o.x, o.z, ELEV); ctx.drawImage(spr.house, q[0] - 150, q[1] - 232, 300, 370); }
@@ -587,12 +754,13 @@
     for (i = 0; i < 3; i++) { spr['s' + i] = soil(i, false); spr['w' + i] = soil(i, true); }
     FW.CROP_ORDER.forEach(function (id) { for (var s = 0; s < 5; s++) for (var v = 0; v < 2; v++) spr['c' + id + s + v] = crop(id, s, v); });
     for (i = 0; i < 4; i++) spr['t' + i] = tree(i);
-    spr.house = houseSprite(); spr.path = pathTile(); spr.mall = mallSprite();
+    spr.house = houseSprite(); spr.path = pathTile(); spr.mall = mallSprite(); BLD.forEach(bSprite); initWalkers();
     for (i = 0; i < 3; i++) spr['r' + i] = road(i);
     while (c < 140) { x = RV0 + r() * (RV1 - RV0); z = RV0 + r() * (RV1 - RV0); if (x < LD0 - 1 || x > LD1 + 1 || z < LD0 - 1 || z > LD1 + 1) { var q = px(x, z, 0); ripples.push({ x: q[0], y: q[1], p: r() * 6.28, l: 8 + r() * 14 }); c++; } }
     for (z = -46; z <= 56; z++) for (x = -46; x <= 56; x++) {
       if (x >= RV0 - 1 && x <= RV1 && z >= RV0 - 1 && z <= RV1) continue;
-      if (x >= -22 && x <= 30 && z >= -22 && z <= 30) continue;   // منطقة السكة
+      if (x >= -22 && x <= 30 && z >= -22 && z <= 30) continue;
+      if (x >= -22 && x <= 34 && z >= -37 && z <= -21) continue;   // منطقة المصانع والطاحونة   // منطقة السكة
       if (x >= MALL.x - 3 && x < MALL.x + MALL.w + 4 && z >= MALL.z - 3 && z < MALL.z + MALL.d + 4) continue;   // منطقة المول
       if (hash(x + 500, z + 500) < .05) { var kk = hash(z, x * 3); bankTrees.push({ k: 'tree', x: x, z: z, v: kk < .35 ? 1 : kk < .88 ? 0 : 2, sc: 1.5 + hash(x, z * 7) * .6, s: x + z }); }
     }
@@ -627,7 +795,7 @@
   World.render = function () {
     if (!ctx) return;
     var now = Date.now(), dt = Math.min(.05, (now - last) / 1000 || .016), i, o, q, k, cs, W2, H2, L, Rr, Tp, Bt;
-    last = now; time += dt; stepTrain(dt);
+    last = now; time += dt; stepTrain(dt); stepWalkers(dt);
     if (cv.clientWidth !== VW || cv.clientHeight !== VH) resize();
     if (needCache) { buildCache(); needCache = false; }
     if (needObjs) { rebuild(); needObjs = false; }
@@ -638,18 +806,18 @@
     k = zoom * dpr; cs = px(cam.x, cam.z, ELEV);
     ctx.setTransform(k, 0, 0, k, VW * dpr / 2 - cs[0] * k, VH * dpr / 2 - cs[1] * k);
     W2 = VW / 2 / zoom; H2 = VH / 2 / zoom; L = cs[0] - W2 - 90; Rr = cs[0] + W2 + 90; Tp = cs[1] - H2 - 300; Bt = cs[1] + H2 + 60;
-    drawWater(); drawBankStuff();
+    drawRoad(); drawBankStuff();
     ctx.drawImage(cache, -COX, -COY, CW, CH);
 
     var cars = trainCars(), j = 0;
     for (i = 0; i < objs.length; i++) {
       o = objs[i];
-      while (j < cars.length && cars[j].s <= o.s) drawCar(cars[j++]);
+      while (j < cars.length && cars[j].s <= o.s) drawActor(cars[j++]);
       q = px(o.x, o.z, 0);
-      if (o.k !== 'mall' && o.k !== 'station' && (q[0] < L || q[0] > Rr || q[1] < Tp || q[1] > Bt + 60)) continue;
+      if (!o.big && (q[0] < L || q[0] > Rr || q[1] < Tp || q[1] > Bt + 60)) continue;
       drawObj(o, now);
     }
-    while (j < cars.length) drawCar(cars[j++]);
+    while (j < cars.length) drawActor(cars[j++]);
     if (cursor && Grid.inBounds(cursor.x, cursor.z)) {
       q = px(cursor.x, cursor.z, ELEV); poly(ctx, [[q[0], q[1]], [q[0] + HW, q[1] + HH], [q[0], q[1] + TH], [q[0] - HW, q[1] + HH]], 'rgba(255,255,255,' + (.14 + .08 * Math.sin(time * 4)) + ')', 'rgba(255,255,255,.9)', 2);
     }
