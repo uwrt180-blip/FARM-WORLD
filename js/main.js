@@ -21,7 +21,7 @@
 
     (function loop() { FW.World.render(); requestAnimationFrame(loop); })();
     boot.classList.add('gone');
-    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js?v=10').catch(function () {});
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js?v=11').catch(function () {});
   }
   window.addEventListener('load', boot);
 })();

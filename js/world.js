@@ -28,7 +28,7 @@
 
   /* ---------- بلاطات الأرض ---------- */
   function grass(i) {
-    var r = rng(100 + i), pal = [['#80b848', '#66a03a'], ['#76ae42', '#5f9a36'], ['#88be50', '#6ba53d'], ['#72aa3f', '#5b9534']][i % 4];
+    var r = rng(100 + i), pal = [['#9ad24a', '#78b83a'], ['#8fcb43', '#72b035'], ['#a3d84f', '#80be3c'], ['#88c63f', '#6aa930']][i % 4];
     return mk(SW, SH, function (g) {
       diamond(g, .8); g.clip();
       g.fillStyle = lg(g, OY, OY + TH, pal[0], pal[1]); g.fillRect(0, 0, SW, SH);
@@ -170,6 +170,8 @@
   function blob(g, x, y, rad, c1, c2) {
     var rg = g.createRadialGradient(x - rad * .35, y - rad * .4, rad * .1, x, y, rad); rg.addColorStop(0, c1); rg.addColorStop(1, c2);
     g.fillStyle = rg; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(25,70,20,.45)'; g.lineWidth = 1.3; g.stroke();
+    g.fillStyle = 'rgba(255,255,210,.22)'; g.beginPath(); g.arc(x - rad * .32, y - rad * .36, rad * .42, 0, 7); g.fill();
   }
   function tree(v) {
     var r = rng(77 + v * 13);

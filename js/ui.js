@@ -113,8 +113,8 @@
     var s = modalState, d = G.data, h = '', tabs = '';
     if (s.type === 'shop') {
       $('modalTitle').textContent = '🏪 المتجر';
-      tabs = [['seeds', '🌱 بذور'], ['sell', '💰 بيع'], ['farm', '🐾 الحيوانات'], ['land', '🗺️ أراضٍ']].map(function (t) {
-        return '<button class="tab' + (s.tab === t[0] ? ' active' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
+      tabs = [['seeds', '🌱', 'بذور'], ['sell', '💰', 'بيع'], ['farm', '🐾', 'الحيوانات'], ['land', '🗺️', 'أراضٍ']].map(function (t) {
+        return '<button class="tab' + (s.tab === t[0] ? ' active' : '') + '" data-tab="' + t[0] + '"><span>' + t[1] + '</span><small>' + t[2] + '</small></button>';
       }).join('');
       if (s.tab === 'seeds') {
         s.qty = s.qty || {};
