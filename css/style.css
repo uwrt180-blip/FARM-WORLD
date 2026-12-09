@@ -116,3 +116,8 @@ input { user-select: text; -webkit-user-select: text; font-family: inherit; }
 .facst { display: block; }
 .facrow .buyctl .btn { flex: 1; }
 .hint { line-height: 1.5; }
+
+/* ===== v15: الملاهي ===== */
+#modalTabs { overflow-y: auto; max-height: calc(82vh - 80px); }
+.parkhead { border-color: #c0392b; box-shadow: 0 3px 0 #8e2a20, 0 5px 8px rgba(0,0,0,.2); }
+.parkhead .facst b { color: #2f6b2f; }

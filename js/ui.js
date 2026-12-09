@@ -69,6 +69,8 @@
     G.on(function (type) { if (type === 'inv' || type === 'pref' || type === 'reset' || type === 'chunks') UI.refresh(); });
     $('btnAch').addEventListener('click', UI.openAch);
     G.on(function (type) { if (type === 'fac' && modalState && modalState.type === 'shop' && modalState.tab === 'fact') renderModal(); });
+    G.on(function (type) { if (type === 'park' && modalState && modalState.type === 'shop' && modalState.tab === 'park') renderModal(); });
+    setInterval(function () { if (modalState && modalState.type === 'shop' && modalState.tab === 'park') FW.Park.liveBox(); }, 1000);
     $('btnTruck').addEventListener('click', UI.openTruck);
     G.on(function (type, p) {
       if (type === 'levelup') UI.banner('🎉', 'مستوى جديد: ' + p.level, 'جائزة المستوى +' + p.reward + ' 🪙');
@@ -158,7 +160,7 @@
     var s = modalState, d = G.data, h = '', tabs = '';
     if (s.type === 'shop') {
       $('modalTitle').textContent = '🏪 المتجر';
-      tabs = [['seeds', '🌱', 'بذور'], ['sell', '💰', 'بيع'], ['farm', '🐾', 'الحيوانات'], ['fact', '🏭', 'المصانع'], ['land', '🗺️', 'أراضٍ']].map(function (t) {
+      tabs = [['seeds', '🌱', 'بذور'], ['sell', '💰', 'بيع'], ['farm', '🐾', 'الحيوانات'], ['fact', '🏭', 'المصانع'], ['park', '🎡', 'الملاهي'], ['land', '🗺️', 'أراضٍ']].map(function (t) {
         return '<button class="tab' + (s.tab === t[0] ? ' active' : '') + '" data-tab="' + t[0] + '"><span>' + t[1] + '</span><small>' + t[2] + '</small></button>';
       }).join('');
       if (s.tab === 'seeds') {
@@ -184,6 +186,8 @@
         }).join('') + FW.Factory.goodsRows();
       } else if (s.tab === 'fact') {
         h = FW.Factory.html();
+      } else if (s.tab === 'park') {
+        h = FW.Park.html();
       } else if (s.tab === 'farm') {
         var cp = d.coop, c2 = d.coop2, c3 = d.coop3;
         h = '<div class="row"><div class="ic">🐔</div><div class="info"><b>حظيرة الدجاج</b><small>الدجاج ' + cp.hens + ' / ' + C.PEN_MAX +
@@ -315,6 +319,7 @@
     else if (a === 'savenow') { UI.toast(G.save() ? 'تم الحفظ ✅' : 'تعذر الحفظ'); }
     else if (a === 'resetask') { UI.confirm('بدء لعبة جديدة', 'سيتم حذف كل تقدمك نهائياً. هل أنت متأكد؟', 'نعم، احذف', function () { G.reset(); UI.toast('بدأت لعبة جديدة 🌱'); UI.closeModal(); }); }
     else if (a === 'confirmyes') { var f = modalState.fn; if (f) f(); }
+    else if (a === 'parkbuild' || a === 'parkup' || a === 'parkads' || a === 'parkcollect') { r = FW.Park.act(a, b.getAttribute('data-id')); if (r) UI.toast(r.msg); }
     else if (a === 'facbuild' || a === 'fachire' || a === 'faccollect' || a === 'sellgood') { r = FW.Factory.act(a, b.getAttribute('data-id')); if (r) UI.toast(r.msg); }
     else if (a === 'calltruck') { r = G.callTruck(); UI.toast(r.msg); }
     else if (a === 'collecttruck') { r = G.truckCollect(); UI.toast(r.msg); }
@@ -343,6 +348,7 @@
   /* ---------- نقرة على العالم ---------- */
   UI.onTap = function (x, z, silentFail) {
     if (!UI.pick && FW.Factory.at(x, z)) { if (!silentFail) UI.openShop('fact'); return; }
+    if (!UI.pick && FW.Park.at(x, z)) { if (!silentFail) UI.openShop('park'); return; }
     if (UI.pick) {                                   // وضع اختيار أرض الحظيرة
       var pc = Grid.chunkOf(x, z), which = UI.pick; UI.pick = false;
       if (!pc || !G.isOwned(x, z) || (pc.cx === 0 && pc.cz === 0)) { UI.toast('اختر أرضاً تملكها (غير البيت)'); return; }
@@ -359,6 +365,7 @@
   };
   UI.onBadge = function (b) {
     if (b.kind === 'fac') { if (b.n > 0) UI.toast(G.facCollect(b.id).msg); else UI.openShop('fact'); return; }
+    if (b.kind === 'park') { if (b.n > 0) UI.toast(G.parkCollect().msg); else UI.openShop('park'); return; }
     if (b.kind === 'truck') { var tc = G.truckCollect(); UI.toast(tc.msg); return; }
     if (b.kind === 'egg') { var er = G.collectEggs(); UI.toast(er.msg); return; }
     if (b.kind === 'milk') { var mr = G.collectMilk(); UI.toast(mr.msg); return; }

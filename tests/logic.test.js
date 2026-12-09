@@ -2,7 +2,7 @@
 global.window = global;
 var store = {};
 global.localStorage = { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } };
-['config', 'save', 'state', 'progress', 'factory', 'net'].forEach(function (f) { require('../js/' + f + '.js'); });
+['config', 'save', 'state', 'progress', 'factory', 'park', 'net'].forEach(function (f) { require('../js/' + f + '.js'); });
 var FW = global.FW, G = FW.Game, assert = require('assert');
 var T0 = 1000000, n = 0;
 function ok(c, m) { assert(c, m); n++; }
@@ -169,4 +169,52 @@ console.log('OK - ' + n + ' assertions passed');
   FW.Save.write({ coins: 777, seeds: {}, crops: {}, chunks: ['0,0', '1,0'], tiles: {} }); G.load(T0);
   ok(G.data.coins === 777 && G.data.level === 1 && G.data.truck.st === 'idle', 'old save compatible');
   console.log('progress tests ok - total ' + n);
+})();
+
+/* ===== الملاهي ===== */
+(function () {
+  var P = FW.Park, d, now = Date.now(), r;
+  G.reset(); G.load(now); d = G.data;
+  ok(d.park && Object.keys(d.park.lv).length === 0, 'park starts empty');
+  d.coins = 10000000; d.level = 1;
+  ok(G.parkBuild('swing').ok === false, 'need gate first');
+  ok(G.parkBuild('gate').ok === false && /3/.test(G.parkBuild('gate').msg), 'gate needs level 3');
+  d.level = 20;
+  ok(G.parkBuild('gate').ok && P.lv('gate') === 1, 'build gate');
+  ok(G.parkBuild('gate').ok === false, 'gate twice');
+  ok(G.parkStats().vis === 0 && G.parkStats().net === 0, 'no rides no income');
+  ok(G.parkBuild('swing').ok && G.parkBuild('popcorn').ok, 'build rides');
+  var s1 = G.parkStats();
+  ok(s1.vis > 0 && s1.rev > s1.up && s1.net > 0 && s1.stars === 1, 'income positive: ' + JSON.stringify(s1));
+  // دخل بمرور الوقت
+  d.park.t = now; G.tick(now + 10 * 60000);
+  ok(Math.abs(d.park.box - s1.net * 10) < 0.01, 'box accrues net*minutes: ' + d.park.box + ' vs ' + s1.net * 10);
+  // الصندوق له سقف
+  G.tick(now + 10 * 60000 + 6 * 3600 * 1000); ok(d.park.box <= s1.cap + 1e-6, 'box capped');
+  var c0 = d.coins, bx = Math.floor(d.park.box); r = G.parkCollect();
+  ok(r.ok && d.coins >= c0 + bx && d.park.box < 1, 'collect');
+  ok(G.parkCollect().ok === false, 'empty collect fails');
+  // ترقية وإعلانات
+  var before = G.parkStats().net; ok(G.parkUpgrade('swing').ok && P.lv('swing') === 2, 'upgrade');
+  ok(G.parkStats().net > before, 'upgrade raises net');
+  for (var i = 0; i < 6; i++) G.parkUpgrade('swing'); ok(P.lv('swing') === 5 && G.parkUpgrade('swing').ok === false, 'max level 5');
+  before = G.parkStats().net; ok(G.parkAds().ok && d.park.ads === 1 && G.parkStats().net > before, 'ads');
+  for (i = 0; i < 6; i++) G.parkAds(); ok(d.park.ads === 5, 'ads max');
+  // عدم كفاية العملات
+  d.coins = 100; ok(G.parkBuild('coaster').ok === false && d.coins === 100, 'not enough coins');
+  // كل المنشآت: العائد الزمني معقول (بالدقائق)
+  G.reset(); G.load(now); d = G.data; d.level = 99; d.coins = 1e9; G.parkBuild('gate');
+  P.ITEMS.forEach(function (it) {
+    if (it.id === 'gate') return; var a = G.parkStats().net; G.parkBuild(it.id); var gain = G.parkStats().net - a;
+    var payback = it.cost / gain; ok(payback > 20 && payback < 260, it.id + ' payback ' + payback.toFixed(0) + ' min');
+    console.log('  ' + it.id + ': cost ' + it.cost + ' payback ' + payback.toFixed(0) + ' min');
+  });
+  ok(G.parkStats().stars === 5, 'all built = 5 stars');
+  // الحفظ والتحميل
+  G.save(); var net = G.parkStats().net; G.load(now); ok(Math.abs(G.parkStats().net - net) < 1e-9 && P.lv('coaster') === 1, 'park save/load');
+  // حفظ قديم بدون ملاهي + حفظ فاسد
+  FW.Save.write({ coins: 5, seeds: {}, crops: {}, chunks: ['0,0'], tiles: {} }); G.load(now); ok(G.data.park && P.lv('gate') === 0, 'old save ok');
+  FW.Save.write({ coins: 5, park: { lv: { swing: 3, gate: 0 }, box: -5, ads: 99 } }); G.load(now); ok(P.lv('swing') === 0 && G.data.park.box === 0 && G.data.park.ads === 5, 'corrupt park save sanitized');
+  ok(P.at(5, 40) && !P.at(5, 20) && P.html().indexOf('parkbuild') > 0, 'park lot + html');
+  console.log('park tests ok - total ' + n);
 })();

@@ -394,7 +394,7 @@
     trainPts = out.slice();
     out = out.concat(VEH);
     walkers.forEach(function (w) { if (!w.hid) out.push(w); });
-    out.push(FARMER); out = out.concat(facWorkers());
+    out.push(FARMER); out = out.concat(facWorkers()).concat(parkVisitors());
     TKP = truckActor(Date.now()); if (TKP) out.push(TKP);
     return out.sort(function (a, b) { return a.s - b.s; });
   }
@@ -1377,6 +1377,7 @@
     var RR3 = RZ3(); if (RR3) n.push({ k: 'pen3', x: RR3.ox, z: RR3.oz, s: RR3.ox + RR3.oz + 10, big: true });
     var RR2 = RZ2(); if (RR2) n.push({ k: 'pen2', x: RR2.ox, z: RR2.oz, s: RR2.ox + RR2.oz + 10, big: true });
     n.push({ k: 'station', x: -14, z: -20, s: -33, big: true });
+    if (G.data.park && FW.Park.lv('gate')) FW.Park.ITEMS.forEach(function (it) { if (FW.Park.lv(it.id)) n.push({ k: 'park', x: it.x, z: it.z, it: it, s: it.x + it.z + (it.id === 'coaster' ? 2 : 0), big: true }); });
     BLD.forEach(function (B) { n.push({ k: 'bld', x: B.x, z: B.z, def: B, s: B.x + B.z + B.w + B.d - .5, big: true }); });
     FW.FACTORIES.forEach(function (f) { if (f.look === 'mill' && facBuilt(f)) n.push({ k: 'mill', x: f.x + f.w / 2 - .5, z: f.z + f.d / 2 - .5, s: f.x + f.z + (f.w + f.d) / 2, big: true }); });
     for (z = -1; z <= 1; z++) for (x = -1; x <= 1; x++) {
@@ -1422,6 +1423,7 @@
       if (fa.out > 0) out.push({ kind: 'fac', id: f.id, icon: FW.GOODS[f.out.g].icon, cx: 0, cz: 0, n: fa.out, x: f.x + f.w / 2, z: f.z + f.d + .3, ox: 0 });
       else if (!fa.w) out.push({ kind: 'fac', id: f.id, icon: '👷', cx: 0, cz: 0, n: 0, x: f.x + f.w / 2, z: f.z + f.d + .3, ox: 0 });
     });
+    var pkd = G.data.park; if (pkd && FW.Park.lv('gate') && pkd.box >= 1) out.push({ kind: 'park', cx: 0, cz: 0, n: Math.floor(pkd.box), x: 5.5, z: 34.4, ox: 0 });
     var tk = G.data.truck;
     if (tk && tk.st === 'parked' && tk.value > 0) out.push({ kind: 'truck', cx: 0, cz: 0, n: tk.value, x: C.TRUCK.STOP.x, z: C.TRUCK.STOP.z, ox: 0 });
     badges = out;
@@ -1436,8 +1438,8 @@
       ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 30, 12, 3.5, 0, 0, 7); ctx.fill();
       poly(ctx, [[-7, 15], [0, 25], [7, 15]], '#d9a93f');
       ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.fillStyle = lg(ctx, -19, 19, '#fffaf0', b.kind === 'water' ? '#cfeaf8' : b.kind === 'plant' ? '#d8f0b8' : b.kind === 'hoe' ? '#e6c9a0' : '#f3e2b0'); ctx.fill(); ctx.strokeStyle = '#d9a93f'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'truck' ? '💰' : b.kind === 'fac' ? b.icon : b.kind === 'egg' ? '🥚' : (b.kind === 'milk' || b.kind === 'milk2') ? '🥛' : b.kind === 'prod3' ? '🧶' : b.kind === 'water' ? '💧' : b.kind === 'plant' ? b.icon : b.kind === 'hoe' ? '⛏️' : '🧺', 0, 1);
-      var lab = b.kind === 'fac' && !b.n ? '+' : b.kind === 'truck' ? (b.n >= 1000 ? (b.n / 1000).toFixed(1) + 'k' : '' + b.n) : (b.n > 99 ? '99+' : '' + b.n), tw;
+      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'truck' ? '💰' : b.kind === 'park' ? '🎡' : b.kind === 'fac' ? b.icon : b.kind === 'egg' ? '🥚' : (b.kind === 'milk' || b.kind === 'milk2') ? '🥛' : b.kind === 'prod3' ? '🧶' : b.kind === 'water' ? '💧' : b.kind === 'plant' ? b.icon : b.kind === 'hoe' ? '⛏️' : '🧺', 0, 1);
+      var lab = b.kind === 'fac' && !b.n ? '+' : (b.kind === 'truck' || b.kind === 'park') ? (b.n >= 1e6 ? (b.n / 1e6).toFixed(1) + 'M' : b.n >= 1000 ? (b.n / 1000).toFixed(1) + 'k' : '' + b.n) : (b.n > 99 ? '99+' : '' + b.n), tw;
       ctx.font = 'bold 10px sans-serif'; tw = Math.max(0, ctx.measureText(lab).width + 6 - 17);
       ctx.save(); ctx.strokeStyle = '#3b2a14'; ctx.lineWidth = 17; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(14 - tw / 2, -14); ctx.lineTo(14 + tw / 2, -14); ctx.stroke(); ctx.restore();
       ctx.fillStyle = '#fff'; ctx.fillText(lab, 14, -13.5);
@@ -1495,6 +1497,7 @@
     } else if (o.k === 'tree') {
       q = px(o.x + .5, o.z + .5, ELEV); k = Math.sin(time * 1.1 + o.x * .9 + o.z) * .018;
       ctx.save(); ctx.translate(q[0], q[1]); ctx.transform(1, 0, k, 1, 0, 0); var sc = o.sc || 1; ctx.drawImage(spr['t' + o.v], -55 * sc, -122 * sc, 110 * sc, 140 * sc); ctx.restore();
+    } else if (o.k === 'park') { drawParkItem(o.it);
     } else if (o.k === 'bld') { drawBld(o);
     } else if (o.k === 'mill') { drawMill(o);
     } else if (o.k === 'station') { drawStation();
@@ -1509,6 +1512,278 @@
     if (parts.length > 400) return;
     var tool = G.data.tool, col = { water: ['#7fc8ff', '#c6eaff'], harvest: ['#ffd84a', '#fff1a0'], hoe: ['#8a5a36', '#a8754c'], plant: ['#7ccf4a', '#b6e88a'] }[tool] || ['#d6b27a', '#a98856'], q = px(x + .5, z + .5, ELEV + 4), i, h = tool === 'harvest';
     for (i = 0; i < 14; i++) parts.push({ x: q[0], y: q[1], vx: (Math.random() - .5) * 70, vy: -30 - Math.random() * 70, life: .7 + Math.random() * .5, max: 1.2, g: h ? 110 : 230, r: (h ? 2.4 : 1.6) + Math.random() * 1.4, c: col[i % 2] });
+  }
+
+  /* ---------- الملاهي (رسم الألعاب والزوار) ---------- */
+  var PK = FW.Park, PL = PK.LOT;
+  var PKPATHS = [[5.5, 33.2, 5.5, 50.6, 1.7], [-12.3, 42.4, 21, 42.4, 1.5], [-6.3, 42.4, -6.3, 50.6, 1.3]];   // الممرات: x0,z0,x1,z1,العرض
+  var PKROUTES = [[[5.5, 34], [5.5, 50.6]], [[-12, 42.4], [21, 42.4]], [[5.5, 34], [5.5, 42.4], [-11, 42.4]], [[5.5, 34], [5.5, 42.4], [20, 42.4]], [[-6.3, 42.4], [-6.3, 50.6]]];
+  PKROUTES.forEach(function (R) { var j, L = 0; R.cum = [0]; for (j = 1; j < R.length; j++) { L += Math.abs(R[j][0] - R[j - 1][0]) + Math.abs(R[j][1] - R[j - 1][1]); R.cum.push(L); } R.len = L; });
+  function pkCube(x0, z0, w, d, h0, h1, base) {
+    poly(ctx, [px(x0, z0 + d, h1), px(x0 + w, z0 + d, h1), px(x0 + w, z0 + d, h0), px(x0, z0 + d, h0)], shade(base, .92), 'rgba(0,0,0,.3)', 1);
+    poly(ctx, [px(x0 + w, z0 + d, h1), px(x0 + w, z0, h1), px(x0 + w, z0, h0), px(x0 + w, z0 + d, h0)], shade(base, .72), 'rgba(0,0,0,.3)', 1);
+    poly(ctx, [px(x0, z0, h1), px(x0 + w, z0, h1), px(x0 + w, z0 + d, h1), px(x0, z0 + d, h1)], shade(base, 1.12), 'rgba(0,0,0,.3)', 1);
+  }
+  function pkLine(x0, z0, h0, x1, z1, h1, col, lw) { ln(ctx, px(x0, z0, h0), px(x1, z1, h1), col, lw); }
+  function pkCircle(x, z, h, rx, rz, fill, stroke, lw) {
+    var pts = [], k, a; for (k = 0; k < 24; k++) { a = k / 24 * 6.2832; pts.push(px(x + Math.cos(a) * rx, z + Math.sin(a) * rz, h)); }
+    poly(ctx, pts, fill, stroke, lw);
+  }
+  function pkEmoji(e, x, z, h, size) { var q = px(x, z, h); ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = size + 'px sans-serif'; ctx.fillStyle = '#000'; ctx.fillText(e, q[0], q[1]); ctx.restore(); }
+  function pkText(txt, x, z, h, size, col) {
+    var q = px(x, z, h); ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.font = 'bold ' + size + 'px sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(40,30,20,.8)'; ctx.fillStyle = col || '#fff';
+    ctx.strokeText(txt, q[0], q[1]); ctx.fillText(txt, q[0], q[1]); ctx.restore();
+  }
+  function pkSign(txt, x, z, h, w, col) {   // لافتة مائلة على الواجهة الأمامية (مثل لافتات المصانع)
+    var a = px(x, z, h); ctx.save(); ctx.translate(a[0], a[1]); ctx.transform(1, .5, 0, 1, 0, 0); ctx.fillStyle = col || '#ffe9a0';
+    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, w * HW / 2, 0); ctx.restore();
+  }
+  function pkShadow(x, z, rx, rz) { pkCircle(x, z, 0, rx, rz, 'rgba(0,0,0,.18)'); }
+
+  function drawParkGround() {
+    var P = G.data && G.data.park; if (!P) return;
+    var built = !!PK.lv('gate'), q;
+    poly(ctx, [px(PL.x0, PL.z0, 0), px(PL.x1, PL.z0, 0), px(PL.x1, PL.z1, 0), px(PL.x0, PL.z1, 0)], built ? '#e6dfc8' : 'rgba(255,255,255,.16)', built ? '#9c9480' : 'rgba(255,255,255,.7)', built ? 2 : 1.6);
+    if (!built) {
+      q = px((PL.x0 + PL.x1) / 2, 44, 0); var g = PK.BY.gate;
+      ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.font = '64px sans-serif'; ctx.fillStyle = '#000'; ctx.fillText('🎡', q[0], q[1] - 30);
+      ctx.font = 'bold 22px sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,40,30,.8)'; ctx.fillStyle = '#fff';
+      ctx.strokeText('أرض الملاهي', q[0], q[1] + 20); ctx.fillText('أرض الملاهي', q[0], q[1] + 20);
+      ctx.font = 'bold 14px sans-serif'; ctx.lineWidth = 4; var t = 'مستوى ' + g.lvl + ' • بوابة ' + FW.fmt(g.cost) + ' 🪙';
+      ctx.strokeText(t, q[0], q[1] + 46); ctx.fillText(t, q[0], q[1] + 46); ctx.restore();
+      return;
+    }
+    PKPATHS.forEach(function (p) {
+      var w = p[4] / 2;
+      if (p[0] === p[2]) poly(ctx, [px(p[0] - w, p[1], 0), px(p[0] + w, p[1], 0), px(p[2] + w, p[3], 0), px(p[2] - w, p[3], 0)], '#cdbf98');
+      else poly(ctx, [px(p[0], p[1] - w, 0), px(p[2], p[3] - w, 0), px(p[2], p[3] + w, 0), px(p[0], p[1] + w, 0)], '#cdbf98');
+    });
+    var c = [[PL.x0, PL.z0], [PL.x1, PL.z0], [PL.x1, PL.z1], [PL.x0, PL.z1]], e, a, b, n, k, x, z, gap;
+    for (e = 0; e < 4; e++) {          // السياج الملوّن حول الملاهي (فتحة للبوابة بالشمال)
+      a = c[e]; b = c[(e + 1) % 4]; n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5);
+      for (k = 0; k < n; k++) {
+        x = a[0] + (b[0] - a[0]) * k / n; z = a[1] + (b[1] - a[1]) * k / n; gap = e === 0 && x > 2.6 && x < 8.4;
+        if (!gap) { pkLine(x, z, 0, x, z, 17, k % 2 ? '#fff' : '#e5483d', 3);
+          pkLine(x, z, 11, x + (b[0] - a[0]) / n, z + (b[1] - a[1]) / n, 11, '#f4efe2', 2); pkLine(x, z, 16, x + (b[0] - a[0]) / n, z + (b[1] - a[1]) / n, 16, '#f4efe2', 2); }
+      }
+    }
+    PK.ITEMS.forEach(function (it) {   // مكان فارغ للمنشآت التي لم تُبنَ بعد
+      if (it.id === 'gate' || PK.lv(it.id)) return;
+      var hx = it.id === 'coaster' ? 7 : it.r, hz = it.id === 'coaster' ? 2.8 : it.r;
+      ctx.save(); ctx.setLineDash([6, 5]);
+      poly(ctx, [px(it.x - hx, it.z - hz, 0), px(it.x + hx, it.z - hz, 0), px(it.x + hx, it.z + hz, 0), px(it.x - hx, it.z + hz, 0)], 'rgba(255,255,255,.28)', 'rgba(120,100,70,.8)', 1.6);
+      ctx.restore(); ctx.globalAlpha = .6; pkEmoji(it.icon, it.x, it.z, 6, it.r > 2 ? 30 : 22); ctx.globalAlpha = 1;
+      pkText(it.name, it.x, it.z + hz * .6, 0, 9.5, '#fff');
+    });
+  }
+
+  function drawPkGate(it) {
+    var x = it.x, z = it.z, w = 2.6, k, bl = (Math.floor(time * 2) % 2);
+    pkShadow(x, z + .5, 3.4, 1);
+    pkCube(x + w + .9, z - .3, 1.7, 1.5, 0, 34, '#e9c46a');
+    poly(ctx, [px(x + w + .6, z - .5, 34), px(x + w + 2.9, z - .5, 34), px(x + w + 2.9, z + 1.5, 34), px(x + w + .6, z + 1.5, 34)], '#d94a3d', 'rgba(0,0,0,.3)', 1);
+    pkCube(x - w - .4, z - .4, .8, .8, 0, 88, '#f26b5b'); pkCube(x + w - .4, z - .4, .8, .8, 0, 88, '#f26b5b');
+    poly(ctx, [px(x - w, z + .45, 86), px(x + w, z + .45, 86), px(x + w, z + .45, 58), px(x - w, z + .45, 58)], '#27346b', '#ffd45e', 2);
+    pkSign('🎡 ملاهي عالم المزارع 🎢', x - w, z + .45, 76, 2 * w, '#ffe9a0');
+    for (k = 0; k <= 12; k++) { var u = x - w + k * 2 * w / 12, q = px(u, z + .5, 87); ctx.fillStyle = (k + bl) % 2 ? '#fff2a8' : '#ff7a6b'; ctx.beginPath(); ctx.arc(q[0], q[1], 2.4, 0, 7); ctx.fill(); }
+    [x - w, x + w].forEach(function (fx, i) { var f = px(fx, z, 88), sw = Math.sin(time * 3 + i) * 2; poly(ctx, [[f[0], f[1] - 20], [f[0] + 16 + sw, f[1] - 14], [f[0], f[1] - 8]], i ? '#4fc3f7' : '#ffd54f'); ln(ctx, [f[0], f[1]], [f[0], f[1] - 21], '#5a3416', 2); });
+  }
+
+  function drawPkSwing(it) {
+    var x = it.x, z = it.z, H = 58, t = time;
+    pkShadow(x, z, 2.6, 1.3);
+    [-1, 1].forEach(function (s) { pkLine(x + s * 2.1, z - .9, 0, x + s * 2.1, z, H, '#c0392b', 4); });
+    pkLine(x - 2.1, z, H, x + 2.1, z, H, '#8e2a20', 5);
+    [-.8, .8].forEach(function (u, i) {
+      var th = Math.sin(t * 1.9 + i * 1.6) * .75, sx = x + u, sz = z + Math.sin(th) * 1.5, sh = H - Math.cos(th) * 40;
+      pkLine(sx - .25, sz, sh, x + u - .25, z, H, '#6b5a44', 1.5); pkLine(sx + .25, sz, sh, x + u + .25, z, H, '#6b5a44', 1.5);
+      pkCube(sx - .32, sz - .22, .64, .44, sh - 3, sh, '#f7c948'); pkEmoji(i ? '👧' : '🧒', sx, sz, sh + 11, 15);
+    });
+    [-1, 1].forEach(function (s) { pkLine(x + s * 2.1, z + .9, 0, x + s * 2.1, z, H, '#c0392b', 4); });
+  }
+
+  function drawPkCarousel(it) {
+    var x = it.x, z = it.z, t = time, k, a, hs = [], h;
+    pkShadow(x, z, 2.9, 2.9);
+    for (h = 0; h <= 7; h += 1.4) pkCircle(x, z, h, 2.6, 2.6, h < 7 ? '#8a6a3a' : '#ead7a6', h >= 7 ? '#a8864a' : null, 1.5);
+    pkCircle(x, z, 7.2, 1.0, 1.0, '#cf5b4a');
+    for (k = 0; k < 6; k++) { a = t * .9 + k * 1.0472; hs.push({ x: x + Math.cos(a) * 1.7, z: z + Math.sin(a) * 1.7, h: 16 + Math.sin(t * 2.4 + k * 1.3) * 5, d: Math.cos(a) + Math.sin(a), k: k }); }
+    function horse(o) { pkLine(o.x, o.z, 7, o.x, o.z, 72, '#f2d88a', 2.2); pkEmoji(o.k % 2 ? '🐴' : '🦄', o.x, o.z, o.h + 8, 19); }
+    hs.filter(function (o) { return o.d < 0; }).forEach(horse);
+    pkLine(x, z, 7, x, z, 76, '#d9b44a', 5);
+    var apex = px(x, z, 108), n = 12, p0, p1;
+    for (k = 0; k < n; k++) {
+      p0 = px(x + Math.cos(k / n * 6.2832) * 2.9, z + Math.sin(k / n * 6.2832) * 2.9, 74); p1 = px(x + Math.cos((k + 1) / n * 6.2832) * 2.9, z + Math.sin((k + 1) / n * 6.2832) * 2.9, 74);
+      poly(ctx, [apex, p0, p1], k % 2 ? '#fff1d0' : '#e8473c', 'rgba(0,0,0,.18)', 1);
+      ctx.fillStyle = (k + Math.floor(t * 3)) % 2 ? '#fff6b0' : '#ff8a7a'; ctx.beginPath(); ctx.arc(p0[0], p0[1] + 2, 2, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(apex[0], apex[1] - 2, 4, 0, 7); ctx.fill();
+    hs.filter(function (o) { return o.d >= 0; }).forEach(horse);
+  }
+
+  function drawPkBumper(it) {
+    var x = it.x, z = it.z, t = time, k, cars = [], cols = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa'];
+    pkShadow(x, z, 3.4, 2.8);
+    poly(ctx, [px(x - 3, z - 2.4, 3), px(x + 3, z - 2.4, 3), px(x + 3, z + 2.4, 3), px(x - 3, z + 2.4, 3)], '#2b3a67', '#e9c03a', 3);
+    for (k = 0; k < 5; k++) cars.push({ x: x + Math.sin(t * .8 + k * 1.9) * 2.1, z: z + Math.cos(t * .65 + k * 2.3) * 1.6, c: cols[k] });
+    cars.sort(function (a, b) { return a.x + a.z - b.x - b.z; });
+    cars.forEach(function (c) { pkCube(c.x - .45, c.z - .32, .9, .64, 3, 8, c.c); pkEmoji('😃', c.x, c.z, 15, 10); });
+    [[-3, -2.4], [3, -2.4], [3, 2.4], [-3, 2.4]].forEach(function (p) { pkLine(x + p[0], z + p[1], 3, x + p[0], z + p[1], 54, '#9aa5b8', 2.5); });
+    poly(ctx, [px(x - 3.1, z - 2.5, 54), px(x + 3.1, z - 2.5, 54), px(x + 3.1, z + 2.5, 54), px(x - 3.1, z + 2.5, 54)], 'rgba(80,100,170,.38)', '#e9c03a', 2);
+    if (Math.sin(t * 9) > .2) pkEmoji('⚡', x + Math.sin(t * 1.7) * 2.2, z + Math.cos(t * 1.3) * 1.6, 50, 14);
+    pkSign('سيارات التصادم', x - 3, z + 2.5, 50, 6, '#fff3b0');
+  }
+
+  function drawPkPirate(it) {
+    var x = it.x, z = it.z, t = time, H = 86, L = 64, th = Math.sin(t * 1.1) * .95, cu = Math.sin(th) * L / 32, ch = H - Math.cos(th) * L, ax = [Math.cos(th), Math.sin(th)], up = [-Math.sin(th), Math.cos(th)], i;
+    pkShadow(x, z, 3.6, 2);
+    function P(u, hh, zz) { return px(x + cu + u * ax[0], zz, ch + u * ax[1] * 32 + hh); }   // نقطة على السفينة: u طول، hh ارتفاع بالبكسل
+    function Q(u, hh, zz) { return px(x + cu + u * ax[0] + hh / 32 * up[0], zz, ch + u * ax[1] * 32 + hh * up[1]); }
+    [-1.3, 1.3].forEach(function (zz) { pkLine(x - 2.2, z + zz, 0, x, z + zz, H, '#3f6fb5', 4); pkLine(x + 2.2, z + zz, 0, x, z + zz, H, '#3f6fb5', 4); });
+    pkLine(x, z - 1.3, H, x, z + 1.3, H, '#27346b', 5);
+    var A1, A2, K1, K2, B1, B2;
+    function pts(zz) { return [Q(-1.7, 14, zz), Q(1.7, 14, zz), Q(1.0, -12, zz), Q(-1.0, -12, zz)]; }
+    var back = pts(z - .8), front = pts(z + .8);
+    ln(ctx, px(x, z - .7, H), back[0], '#6b5a44', 1.5); ln(ctx, px(x, z - .7, H), back[1], '#6b5a44', 1.5);
+    poly(ctx, back, '#6e3b1a', 'rgba(0,0,0,.4)', 1);
+    poly(ctx, [back[0], back[1], front[1], front[0]], '#d9a35a', 'rgba(0,0,0,.3)', 1);
+    var m = Q(0, 40, z), tip = Q(0, 66, z);
+    ln(ctx, Q(0, 14, z), tip, '#4a2e10', 3);
+    poly(ctx, [Q(.1, 62, z), Q(1.3, 34, z + .05), Q(.1, 24, z)], '#f6efe0', '#c9b98f', 1);
+    for (i = -1; i <= 1; i++) { var hd = Q(i * .9, 22, z + .2 * i); ctx.fillStyle = ['#ffd54f', '#ef5350', '#4fc3f7'][i + 1]; ctx.beginPath(); ctx.arc(hd[0], hd[1], 4, 0, 7); ctx.fill(); }
+    poly(ctx, front, '#8b4a22', 'rgba(0,0,0,.45)', 1);
+    ln(ctx, px(x, z + .7, H), front[0], '#6b5a44', 1.5); ln(ctx, px(x, z + .7, H), front[1], '#6b5a44', 1.5);
+    ln(ctx, Q(-1.4, 4, z + .8), Q(1.4, 4, z + .8), '#e6c27a', 2.5);
+    pkEmoji('☠️', x + cu + 0, z + .8, ch + 2, 12);
+  }
+
+  function drawPkFerris(it) {
+    var x = it.x, z = it.z, hc = 108, R = 88, Ru = 2.45, n = 10, rot = time * .33, i, a, cols = ['#ef5350', '#42a5f5', '#ffca28', '#66bb6a', '#ab47bc'];
+    function W(ang, zz, f) { return px(x + Math.cos(ang) * Ru * f, zz, hc + Math.sin(ang) * R * f); }
+    pkShadow(x, z, 3, 1.5);
+    [-.9, .9].forEach(function (s) { if (s < 0) { pkLine(x - 2.9, z + s, 0, x, z + s, hc, "#5f6b7a", 4); pkLine(x + 2.9, z + s, 0, x, z + s, hc, '#5f6b7a', 4); } });
+    function ring(zz, col, lw) { var pts = [], k; for (k = 0; k <= 40; k++) pts.push(W(k / 40 * 6.2832, zz, 1)); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach(function (q, j) { j ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke(); }
+    ring(z - .5, '#9aa5b8', 3); ring(z - .5, '#e9edf2', 1.3);
+    for (i = 0; i < n; i++) { a = rot + i * 6.2832 / n; ln(ctx, px(x, z, hc), W(a, z, 1), '#c9d1db', 1.6); }
+    for (i = 0; i < n; i++) {
+      a = rot + i * 6.2832 / n; var rp = W(a, z, 1), cx = x + Math.cos(a) * Ru, ch = hc + Math.sin(a) * R;
+      ln(ctx, rp, px(cx, z, ch - 12), '#6b5a44', 1.2);
+      pkCube(cx - .36, z - .32, .72, .64, ch - 24, ch - 12, cols[i % 5]); pkEmoji(i % 2 ? '😄' : '🥳', cx, z, ch - 14, 9);
+    }
+    ring(z + .5, '#9aa5b8', 3); ring(z + .5, '#fff', 1.3);
+    for (i = 0; i < 20; i++) { a = i * 6.2832 / 20 + rot * .5; var lp = W(a, z + .5, 1); ctx.fillStyle = (i + Math.floor(time * 3)) % 2 ? '#fff2a8' : '#ff7a6b'; ctx.beginPath(); ctx.arc(lp[0], lp[1], 2, 0, 7); ctx.fill(); }
+    var hub = px(x, z, hc); ctx.fillStyle = '#e53935'; ctx.beginPath(); ctx.arc(hub[0], hub[1], 7, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    [.9].forEach(function (s) { pkLine(x - 2.9, z + s, 0, x, z + s, hc, '#5f6b7a', 4.5); pkLine(x + 2.9, z + s, 0, x, z + s, hc, '#5f6b7a', 4.5); });
+  }
+
+  function drawPkHaunted(it) {
+    var x = it.x, z = it.z, t = time, flash = (t % 7) < .14, f = 1.8, k;
+    pkShadow(x, z, 3, 2.4);
+    pkCube(x - 2.2, z - f, 4.4, 3.6, 0, 46, '#4a3a63');
+    poly(ctx, [px(x - 2.5, z - 2.1, 46), px(x + 2.5, z - 2.1, 46), px(x + 2.5, z, 76), px(x - 2.5, z, 76)], '#1f1730', 'rgba(0,0,0,.4)', 1);
+    poly(ctx, [px(x + 2.2, z + f, 46), px(x + 2.2, z - f, 46), px(x + 2.2, z, 76)], '#3b2d52', 'rgba(0,0,0,.4)', 1);
+    poly(ctx, [px(x - 2.5, z + 2.1, 46), px(x + 2.5, z + 2.1, 46), px(x + 2.5, z, 76), px(x - 2.5, z, 76)], '#2a1f3b', 'rgba(0,0,0,.4)', 1);
+    [-1.4, .9].forEach(function (u, i) {
+      var on = Math.sin(t * 3 + i * 2) > -.5 || flash;
+      poly(ctx, [px(x + u, z + f, 36), px(x + u + .8, z + f, 36), px(x + u + .8, z + f, 18), px(x + u, z + f, 18)], flash ? '#fff' : on ? '#b6ff6a' : '#33402a', '#111', 1.2);
+    });
+    poly(ctx, [px(x - .3, z + f, 24), px(x + .3 + .2, z + f, 24), px(x + .5, z + f, 0), px(x - .5, z + f, 0)], '#120c1c', '#6b5a85', 1.2);
+    pkSign('بيت الرعب', x - 1.9, z + f, 44, 3.8, '#ff8a3d');
+    pkCube(x + 1.4, z - 1.4, 1.2, 1.2, 46, 84, '#3b2d52');
+    var tp = px(x + 2, z - .8, 108); poly(ctx, [px(x + 1.3, z - 1.5, 84), px(x + 2.7, z - 1.5, 84), px(x + 2.7, z - .1, 84), px(x + 1.3, z - .1, 84)], '#1f1730'); poly(ctx, [px(x + 1.3, z - .1, 84), px(x + 2.7, z - .1, 84), tp], '#2a1f3b', 'rgba(0,0,0,.4)', 1);
+    pkEmoji('👻', x - 1 + Math.sin(t * 1.3) * 1.2, z + 2.3, 70 + Math.sin(t * 2.1) * 6, 22);
+    for (k = 0; k < 2; k++) pkEmoji('🦇', x + Math.cos(t * 1.1 + k * 3) * 2.8, z + Math.sin(t * 1.1 + k * 3) * 2, 96 + Math.sin(t * 5 + k) * 5, 13);
+    pkEmoji('🎃', x - 2.6, z + 2.3, 6, 16);
+  }
+
+  function drawPkDrop(it) {
+    var x = it.x, z = it.z, T = 9, p = (time + it.x * .37) % T, hc, k, e;
+    if (p < 2) hc = 16; else if (p < 5) { e = (p - 2) / 3; hc = 16 + (1 - Math.pow(1 - e, 2)) * 120; } else if (p < 6.2) hc = 136; else if (p < 7) { e = (p - 6.2) / .8; hc = 136 - e * e * 120; } else hc = 16;
+    pkShadow(x, z, 2, 2);
+    pkCube(x - 1.3, z - 1.3, 2.6, 2.6, 0, 6, '#6b727d');
+    for (k = 0; k < 10; k++) pkCube(x - .45, z - .45, .9, .9, 6 + k * 15, 6 + (k + 1) * 15, k % 2 ? '#fafafa' : '#e53935');
+    pkCube(x - .6, z - .6, 1.2, 1.2, 156, 164, '#27346b'); pkLine(x, z, 164, x, z, 184, '#5a3416', 2);
+    poly(ctx, [px(x, z, 184), px(x + .9, z, 178), px(x, z, 172)], '#ffd54f');
+    pkCube(x - 1.2, z - 1.2, 2.4, 2.4, hc - 8, hc, '#f4c542');
+    [[-1.2, -1.2], [1.2, -1.2], [1.2, 1.2], [-1.2, 1.2]].forEach(function (c, i) { if (c[0] + c[1] >= 0) pkEmoji(p > 6.2 && p < 7 ? '😱' : '😆', x + c[0], z + c[1], hc + 9, 11); });
+    pkText('السقوط الحر', x, z + 1.5, 0, 9, '#fff');
+  }
+
+  var COASTER_PTS = null;
+  function coasterPt(cx, cz, u) {
+    var a = u * 6.2832; return { x: cx + 6.6 * Math.cos(a), z: cz + 2.2 * Math.sin(a), h: 22 + 32 * (.5 + .5 * Math.sin(3 * a + .6)) + 22 * Math.max(0, Math.sin(a)) };
+  }
+  function drawPkCoaster(it) {
+    var cx = it.x, cz = it.z, N = 96, i, p, q, pts = [], tu = (time * .055) % 1, k;
+    pkShadow(cx, cz, 7.4, 2.9);
+    for (i = 0; i <= N; i++) pts.push(coasterPt(cx, cz, i / N));
+    for (i = 0; i < N; i += 3) { p = pts[i]; pkLine(p.x, p.z, 0, p.x, p.z, p.h - 2, '#8a6a3a', 2); }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    [-.3, .3].forEach(function (o) { ctx.strokeStyle = '#d63a30'; ctx.lineWidth = 2.6; ctx.beginPath(); pts.forEach(function (c, j) { var s = px(c.x, c.z + o, c.h); j ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); }); ctx.stroke(); });
+    for (i = 0; i < N; i += 2) { p = pts[i]; ln(ctx, px(p.x, p.z - .3, p.h), px(p.x, p.z + .3, p.h), '#7a1f18', 1.4); }
+    for (k = 0; k < 4; k++) {
+      p = coasterPt(cx, cz, (tu - k * .016 + 1) % 1); q = coasterPt(cx, cz, (tu - k * .016 + 1.004) % 1);
+      pkCube(p.x - .34, p.z - .3, .68, .6, p.h + 1, p.h + 9, ['#ffd54f', '#42a5f5', '#ffd54f', '#42a5f5'][k]); pkEmoji('🙌', p.x, p.z, p.h + 15, 10);
+    }
+    pkCube(cx + 6.6 - .9, cz - 1.2, 1.8, 2.4, 0, 12, '#e9c46a');
+    pkText('الأفعوانية', cx, cz + 3.3, 0, 11, '#ffd54f');
+  }
+
+  var BOOTH = { ring: ['#e53935', '#fff'], balloons: ['#1e88e5', '#fff'], fishing: ['#00acc1', '#fff'], lucky: ['#8e24aa', '#ffd54f'], popcorn: ['#fb8c00', '#fff'], cotton: ['#ec407a', '#fff'], icecream: ['#26a69a', '#fff'] };
+  function drawPkBooth(it) {
+    var x = it.x, z = it.z, w = 2.2, d = 1.7, C = BOOTH[it.id] || ['#e53935', '#fff'], k, t = time;
+    pkShadow(x, z, 1.7, 1.3);
+    pkCube(x - w / 2, z - d / 2, w, d, 0, 17, '#c9a46b');
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) { pkLine(x + c[0] * w / 2, z + c[1] * d / 2, 17, x + c[0] * w / 2, z + c[1] * d / 2, 42, '#8a6a3a', 2); });
+    for (k = 0; k < 6; k++) {
+      var u0 = x - w / 2 - .1 + k * (w + .2) / 6, u1 = u0 + (w + .2) / 6;
+      poly(ctx, [px(u0, z - d / 2 - .1, 50), px(u1, z - d / 2 - .1, 50), px(u1, z + d / 2 + .45, 38), px(u0, z + d / 2 + .45, 38)], k % 2 ? C[1] : C[0], 'rgba(0,0,0,.25)', 1);
+    }
+    if (it.id === 'lucky') {
+      var cxq = px(x, z + .2, 76), r = 19, i;
+      ctx.save(); ctx.translate(cxq[0], cxq[1]);
+      for (i = 0; i < 8; i++) { ctx.fillStyle = ['#e53935', '#ffd54f', '#42a5f5', '#66bb6a'][i % 4]; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, t * 1.6 + i * .785, t * 1.6 + (i + 1) * .785); ctx.fill(); }
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -r - 2); ctx.lineTo(-4, -r - 9); ctx.lineTo(4, -r - 9); ctx.fill(); ctx.restore();
+    } else if (it.id === 'balloons') {
+      pkEmoji('🎈', x - .9, z, 66 + Math.sin(t * 1.7) * 4, 20); pkEmoji('🎈', x + .9, z, 70 + Math.sin(t * 1.4 + 2) * 4, 20); pkEmoji('🎯', x, z, 62, 18);
+    } else if (it.id === 'fishing') {
+      poly(ctx, [px(x - 1.3, z + 1.1, 1), px(x + 1.3, z + 1.1, 1), px(x + 1.3, z + 2.6, 1), px(x - 1.3, z + 2.6, 1)], '#4aa3df', '#fff', 2);
+      pkEmoji('🐟', x + Math.sin(t * 1.2) * .8, z + 1.9, 4, 12); pkEmoji('🎣', x, z, 62, 22);
+    } else pkEmoji(it.icon, x, z, 62 + Math.sin(t * 2 + x) * 2, it.id === 'icecream' ? 30 : 24);
+    pkText(it.name, x, z + d / 2 + 1.3, 0, 9, '#fff');
+  }
+
+  function drawParkItem(it) {
+    switch (it.id) {
+      case 'gate': return drawPkGate(it);
+      case 'swing': return drawPkSwing(it);
+      case 'carousel': return drawPkCarousel(it);
+      case 'bumper': return drawPkBumper(it);
+      case 'pirate': return drawPkPirate(it);
+      case 'ferris': return drawPkFerris(it);
+      case 'haunted': return drawPkHaunted(it);
+      case 'drop': return drawPkDrop(it);
+      case 'coaster': return drawPkCoaster(it);
+      default: return drawPkBooth(it);
+    }
+  }
+  function routePos(R, s) {   // ذهاب وإياب على المسار
+    var L = R.len, m = ((s % (2 * L)) + 2 * L) % (2 * L), dir = m < L ? 1 : -1, u = m < L ? m : 2 * L - m, j = 1, a, b, f;
+    while (j < R.length - 1 && R.cum[j] < u) j++;
+    a = R[j - 1]; b = R[j]; f = (u - R.cum[j - 1]) / ((R.cum[j] - R.cum[j - 1]) || 1);
+    return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, dx: (b[0] - a[0]) * dir, dz: (b[1] - a[1]) * dir };
+  }
+  function parkVisitors() {   // الزوار يتمشون بالممرات (عددهم يزيد مع الإقبال)
+    var out = [], P = G.data && G.data.park; if (!P || !PK.lv('gate')) return out;
+    var st = PK.stats(), n = Math.min(18, Math.ceil(st.vis / 3)), i, R, p, lane, sx;
+    for (i = 0; i < n; i++) {
+      R = PKROUTES[i % PKROUTES.length]; p = routePos(R, time * (.38 + (i % 3) * .08) + i * 3.7); lane = ((i % 3) - 1) * .3;
+      p.x += Math.abs(p.dx) < Math.abs(p.dz) ? lane : 0; p.z += Math.abs(p.dx) >= Math.abs(p.dz) ? lane : 0; sx = p.dx - p.dz;
+      out.push({ kind: 'f', x: p.x, z: p.z, h: 0, s: p.x + p.z, fx: sx >= 0 ? 1 : -1, front: true, walk: true, ph: time * 5 + i, P: PEOPLE[(i * 5 + 2) % PEOPLE.length], sk: SKIN[i % 5], hc: HAIR[(i + 2) % 5] });
+    }
+    return out;
   }
 
   /* ---------- الواجهة العامة ---------- */
@@ -1531,6 +1806,7 @@
       if (x >= -22 && x <= 30 && z >= -22 && z <= 30) continue;
       if ((x >= 27 || x <= -17) && Math.abs(z - TKC.STOP.z + .5) < 2.6) continue;   // ممر طريق الشاحنة
       if (((x >= 27 && x <= 55) || (x <= -17 && x >= -56)) && z >= 11 && z <= 27) continue;   // لا أشجار طويلة تغطي الطريق من الأمام
+      if (x >= PL.x0 - 3 && x <= PL.x1 + 3 && z >= PL.z0 - 3 && z <= PL.z1 + 3) continue;   // أرض الملاهي
       if (x >= -22 && x <= 34 && z >= -37 && z <= -21) continue;   // منطقة المصانع والطاحونة   // منطقة السكة
       if (x >= MALL.x - 3 && x < MALL.x + MALL.w + 4 && z >= MALL.z - 3 && z < MALL.z + MALL.d + 4) continue;   // منطقة المول
       if (hash(x + 500, z + 500) < .05) { var kk = hash(z, x * 3); bankTrees.push({ k: 'tree', x: x, z: z, v: kk < .35 ? 1 : kk < .88 ? 0 : 2, sc: 1.5 + hash(x, z * 7) * .6, s: x + z }); }
@@ -1548,7 +1824,7 @@
   World.camTo = function (x, z) { cam.x = x; cam.z = z; };
   World.setZoom = function (z) { zoom = clamp(z, .32, 2.4); };
   World.setCursor = function (x, z) { cursor = { x: x, z: z }; };
-  World.panBy = function (dx, dz) { cam.x = clamp(cam.x + dx, -20, 32); cam.z = clamp(cam.z + dz, -34, X1 - 1); };
+  World.panBy = function (dx, dz) { cam.x = clamp(cam.x + dx, -20, 32); cam.z = clamp(cam.z + dz, -34, 52); };
   World.groundPoint = function (cx, cy) {
     var r = cv.getBoundingClientRect(), cs = px(cam.x, cam.z, ELEV), wx = cs[0] + (cx - r.left - VW / 2) / zoom, wy = cs[1] + (cy - r.top - VH / 2) / zoom, s = (wy + ELEV) / HH, d = wx / HW;
     return { x: (s + d) / 2, z: (s - d) / 2 };
@@ -1556,6 +1832,7 @@
   World.tileFromClient = function (cx, cy) {
     var p = World.groundPoint(cx, cy), x = Math.floor(p.x), z = Math.floor(p.z);
     if (x >= LOT.x0 - 2 && x <= LOT.x1 && z >= LOT.z0 - 6 && z <= LOT.z1 + 1) return { x: x, z: z };   // ساحة المصانع
+    if (x >= Math.floor(PL.x0) && x <= PL.x1 && z >= Math.floor(PL.z0) && z <= PL.z1) return { x: x, z: z };   // أرض الملاهي
     return Grid.inBounds(x, z) ? { x: x, z: z } : null;
   };
   World.onGameEvent = function (type, p) {
@@ -1564,6 +1841,7 @@
     else if (type === 'pref' || type === 'ranch') needObjs = true;
     else if (type === 'facbuilt') { World.syncFactories(); if (G.data) calcBadges(Date.now()); }
     else if (type === 'fac' && G.data) calcBadges(Date.now());
+    else if (type === 'park') { needObjs = true; if (G.data) calcBadges(Date.now()); }
     else if (type === 'inv' && G.data) calcBadges(Date.now());
     else if (type === 'chunks' || type === 'reset') { needCache = true; needObjs = true; World.syncFactories(); }
   };
@@ -1603,7 +1881,7 @@
     k = zoom * dpr; cs = px(cam.x, cam.z, ELEV);
     ctx.setTransform(k, 0, 0, k, VW * dpr / 2 - cs[0] * k, VH * dpr / 2 - cs[1] * k);
     W2 = VW / 2 / zoom; H2 = VH / 2 / zoom; L = cs[0] - W2 - 90; Rr = cs[0] + W2 + 90; Tp = cs[1] - H2 - 300; Bt = cs[1] + H2 + 60;
-    drawRoad(); drawBankStuff();
+    drawRoad(); drawBankStuff(); drawParkGround();
     ctx.drawImage(cache, -COX, -COY, CW, CH);
 
     var cars = trainCars(), j = 0;
