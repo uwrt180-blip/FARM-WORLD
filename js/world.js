@@ -167,42 +167,114 @@
     });
   }
 
-  /* ---------- بيت المزارع ---------- */
+  /* ---------- بيت المزارع: طابقان + طارمة + حوش كونكريت بسور ---------- */
   function houseSprite() {
-    return mk(170, 180, function (g) {
-      var Ox = 85, Oy = 105, i;
+    return mk(300, 370, function (g) {
+      var Ox = 150, Oy = 232, i, t;
       function p(x, z, h) { return [Ox + (x - z) * HW, Oy + (x + z) * HH - (h || 0)]; }
-      function win(pl, a0, a1, h0, h1) {
-        function w(a, h) { return pl === 'z' ? p(a, 1.88, h) : p(1.88, a, h); }
-        var m = (a0 + a1) / 2, e = .11;
-        poly(g, [w(a0 - e, h1), w(a0, h1), w(a0, h0), w(a0 - e, h0)], '#4f7f52'); poly(g, [w(a1, h1), w(a1 + e, h1), w(a1 + e, h0), w(a1, h0)], '#4f7f52');
-        poly(g, [w(a0, h1), w(a1, h1), w(a1, h0), w(a0, h0)], lg(g, w(a0, h1)[1], w(a0, h0)[1] + 8, '#b4dcf0', '#5d9cc0'), '#5b3d22', 1.6);
-        ln(g, w(m, h1), w(m, h0), '#5b3d22', 1.2); ln(g, w((a0 + a1) / 2 - .3, (h0 + h1) / 2), w((a0 + a1) / 2 + .3, (h0 + h1) / 2), '#5b3d22', 1.2);
-        poly(g, [w(a0 - .05, h0), w(a1 + .05, h0), w(a1 + .05, h0 - 2), w(a0 - .05, h0 - 2)], '#e0d6c0');
+      function box(x0, x1, z0, z1, h0, h1, top, lf, rt) {
+        poly(g, [p(x0, z1, h1), p(x1, z1, h1), p(x1, z1, h0), p(x0, z1, h0)], lf, 'rgba(0,0,0,.22)', .8);
+        poly(g, [p(x1, z1, h1), p(x1, z0, h1), p(x1, z0, h0), p(x1, z1, h0)], rt, 'rgba(0,0,0,.25)', .8);
+        poly(g, [p(x0, z0, h1), p(x1, z0, h1), p(x1, z1, h1), p(x0, z1, h1)], top, 'rgba(0,0,0,.15)', .8);
       }
-      poly(g, [p(0, 0, 0), p(2.2, 0, 0), p(2.2, 2.2, 0), p(0, 2.2, 0)].map(function (q) { return [q[0] + 26, q[1] + 6]; }), 'rgba(0,0,0,.2)');
-      poly(g, [p(-.1, -.1, 0), p(2.1, -.1, 0), p(2.1, 2.1, 0), p(-.1, 2.1, 0)], 'rgba(0,0,0,.2)');
-      poly(g, [p(0, 2, 9), p(2, 2, 9), p(2, 2, 0), p(0, 2, 0)], '#9b9489'); poly(g, [p(2, 2, 9), p(2, 0, 9), p(2, 0, 0), p(2, 2, 0)], '#7b7569');
-      poly(g, [p(0, 0, 9), p(2, 0, 9), p(2, 2, 9), p(0, 2, 9)], '#b4ad9f');
-      for (i = 1; i < 8; i++) { ln(g, p(i * .25, 2, 9), p(i * .25, 2, 0), 'rgba(0,0,0,.18)', .8); ln(g, p(2, i * .25, 9), p(2, i * .25, 0), 'rgba(0,0,0,.2)', .8); }
-      poly(g, [p(.12, 1.88, 50), p(1.88, 1.88, 50), p(1.88, 1.88, 9), p(.12, 1.88, 9)], lg(g, p(0, 2, 50)[1], p(2, 2, 9)[1], '#f6ebd0', '#dccca6'));
-      poly(g, [p(1.88, 1.88, 50), p(1.88, .12, 50), p(1.88, .12, 9), p(1.88, 1.88, 9)], lg(g, p(2, 2, 50)[1], p(2, 0, 9)[1], '#d6c59f', '#b6a47c'));
-      poly(g, [p(.12, 1.88, 50), p(1.88, 1.88, 50), p(1.88, 1.88, 43), p(.12, 1.88, 43)], 'rgba(0,0,0,.14)'); poly(g, [p(1.88, 1.88, 50), p(1.88, .12, 50), p(1.88, .12, 43), p(1.88, 1.88, 43)], 'rgba(0,0,0,.18)');
-      ln(g, p(1.88, 1.88, 50), p(1.88, 1.88, 9), '#8b6a44', 2.4); ln(g, p(.12, 1.88, 50), p(.12, 1.88, 9), '#8b6a44', 2); ln(g, p(.12, 1.88, 31), p(1.88, 1.88, 31), 'rgba(139,106,68,.55)', 1.4);
-      poly(g, [p(.75, 1.88, 38), p(1.15, 1.88, 38), p(1.15, 1.88, 9), p(.75, 1.88, 9)], '#6a4426', '#4a2e16', 1.6);
-      ln(g, p(.95, 1.88, 38), p(.95, 1.88, 9), 'rgba(0,0,0,.3)', 1); g.fillStyle = '#e0b94a'; g.beginPath(); g.arc(p(1.06, 1.88, 23)[0], p(1.06, 1.88, 23)[1], 1.2, 0, 7); g.fill();
-      poly(g, [p(.65, 1.88, 5), p(1.25, 1.88, 5), p(1.25, 2.1, 5), p(.65, 2.1, 5)], '#b8b1a4'); poly(g, [p(.65, 2.1, 5), p(1.25, 2.1, 5), p(1.25, 2.1, 0), p(.65, 2.1, 0)], '#948d80');
-      win('z', .28, .5, 22, 38); win('z', 1.42, 1.64, 22, 38); win('x', .4, .7, 22, 38); win('x', 1.2, 1.5, 22, 38);
-      poly(g, [p(.3, .75, 100), p(.6, .75, 100), p(.6, .75, 60), p(.3, .75, 60)], '#a04c36'); poly(g, [p(.6, .75, 100), p(.6, .45, 100), p(.6, .45, 60), p(.6, .75, 60)], '#7d3a28');
-      poly(g, [p(.26, .41, 103), p(.64, .41, 103), p(.64, .79, 103), p(.26, .79, 103)], '#5a3226');
-      for (i = 0; i < 4; i++) ln(g, p(.3, .75, 64 + i * 9), p(.6, .75, 64 + i * 9), 'rgba(0,0,0,.2)', .8);
-      var A = p(-.18, 2.18, 50), B = p(2.18, 2.18, 50), Cc = p(2.18, -.18, 50), rl = p(.7, 1, 80), rr = p(1.3, 1, 80);
+      function win(plane, a0, a1, h0, h1, pos) {
+        function w(a, h) { return plane === 'z' ? p(a, pos, h) : p(pos, a, h); }
+        var e = .1, m = (a0 + a1) / 2;
+        poly(g, [w(a0 - e, h1), w(a0, h1), w(a0, h0), w(a0 - e, h0)], '#4f7f52', 'rgba(0,0,0,.25)', .8);
+        poly(g, [w(a1, h1), w(a1 + e, h1), w(a1 + e, h0), w(a1, h0)], '#4f7f52', 'rgba(0,0,0,.25)', .8);
+        poly(g, [w(a0, h1), w(a1, h1), w(a1, h0), w(a0, h0)], lg(g, w(a0, h1)[1], w(a0, h0)[1] + 8, '#b4dcf0', '#5d9cc0'), '#5b3d22', 1.6);
+        ln(g, w(m, h1), w(m, h0), '#5b3d22', 1.2); ln(g, w(a0, (h0 + h1) / 2), w(a1, (h0 + h1) / 2), '#5b3d22', 1.2);
+        poly(g, [w(a0 - .05, h0), w(a1 + .05, h0), w(a1 + .05, h0 - 2.5), w(a0 - .05, h0 - 2.5)], '#e6dcc6');
+      }
+      function door(a0, a1, h0, h1, pos, glass) {
+        function w(a, h) { return p(a, pos, h); }
+        poly(g, [w(a0 - .06, h1 + 3), w(a1 + .06, h1 + 3), w(a1 + .06, h0), w(a0 - .06, h0)], '#4a2e16');
+        poly(g, [w(a0, h1), w(a1, h1), w(a1, h0), w(a0, h0)], glass ? lg(g, w(a0, h1)[1], w(a0, h0)[1], '#a8d4ea', '#6a9fbc') : lg(g, w(a0, h1)[1], w(a0, h0)[1], '#8a5a34', '#5f3b20'), '#3a2210', 1.4);
+        ln(g, w((a0 + a1) / 2, h1), w((a0 + a1) / 2, h0), '#3a2210', 1.2);
+        if (glass) { ln(g, w(a0, (h0 + h1) / 2 + 4), w(a1, (h0 + h1) / 2 + 4), '#3a2210', 1); }
+        else { g.fillStyle = '#e0b94a'; g.beginPath(); g.arc(w((a0 + a1) / 2 + .09, h0 + 18)[0], w((a0 + a1) / 2 + .09, h0 + 18)[1], 1.3, 0, 7); g.fill(); }
+      }
+      var WL = 15, T = .16, F1 = 62, F2 = 114, x0 = .7, x1 = 3.3, z0 = .5, z1 = 2.5;
+
+      /* --- حوش الكونكريت --- */
+      poly(g, [p(0, 4, 0), p(4, 4, 0), p(4, 4, -5), p(0, 4, -5)], '#8f8c84');
+      poly(g, [p(4, 4, 0), p(4, 0, 0), p(4, 0, -5), p(4, 4, -5)], '#767269');
+      poly(g, [p(0, 0, 0), p(4, 0, 0), p(4, 4, 0), p(0, 4, 0)], lg(g, p(0, 0, 0)[1], p(4, 4, 0)[1], '#d2cfc6', '#b8b5ab'));
+      for (i = 1; i < 4; i++) { ln(g, p(i, 0, 0), p(i, 4, 0), 'rgba(0,0,0,.13)', 1); ln(g, p(0, i, 0), p(4, i, 0), 'rgba(0,0,0,.13)', 1); }
+      for (i = 0; i < 40; i++) { var sp = p(Math.random() * 4, Math.random() * 4, 0); g.fillStyle = Math.random() > .5 ? 'rgba(255,255,255,.18)' : 'rgba(0,0,0,.08)'; g.fillRect(sp[0], sp[1], 1.5, 1); }
+      // ممر من البوابة إلى الباب
+      poly(g, [p(1.65, 2.5, 0), p(2.35, 2.5, 0), p(2.35, 4, 0), p(1.65, 4, 0)], '#dcd2ba', 'rgba(90,70,40,.35)', 1);
+      for (t = 2.5; t < 4; t += .3) ln(g, p(1.65, t, 0), p(2.35, t, 0), 'rgba(90,70,40,.3)', .8);
+
+      /* --- السور الخلفي واليسار --- */
+      box(0, 4, 0, T, 0, WL, '#e3e0d6', '#c4c0b4', '#a39f93');
+      box(0, T, T, 4, 0, WL, '#e3e0d6', '#c4c0b4', '#a39f93');
+
+      /* --- جدران البيت --- */
+      poly(g, [p(x0, z1, F2 + 6), p(x1, z1, F2 + 6), p(x1, z1, 0), p(x0, z1, 0)], lg(g, p(x0, z1, F2)[1], p(x0, z1, 0)[1], '#f8eed3', '#e2d2aa'));
+      poly(g, [p(x1, z1, F2 + 6), p(x1, z0, F2 + 6), p(x1, z0, 0), p(x1, z1, 0)], lg(g, p(x1, z1, F2)[1], p(x1, z0, 0)[1], '#dcc9a0', '#bda97e'));
+      // قاعدة كونكريت وحزام بين الطابقين
+      poly(g, [p(x0, z1, 9), p(x1, z1, 9), p(x1, z1, 0), p(x0, z1, 0)], '#aaa59a'); poly(g, [p(x1, z1, 9), p(x1, z0, 9), p(x1, z0, 0), p(x1, z1, 0)], '#85806f');
+      poly(g, [p(x0, z1, F1 + 3), p(x1, z1, F1 + 3), p(x1, z1, F1 - 3), p(x0, z1, F1 - 3)], '#cdbb94'); poly(g, [p(x1, z1, F1 + 3), p(x1, z0, F1 + 3), p(x1, z0, F1 - 3), p(x1, z1, F1 - 3)], '#a8946a');
+      ln(g, p(x0, z1, F2 + 6), p(x0, z1, 0), '#8b6a44', 2.2); ln(g, p(x1, z1, F2 + 6), p(x1, z1, 0), '#8b6a44', 2.4);
+      // نوافذ الواجهة (الطابق الأرضي والأول)
+      win('z', .95, 1.4, 20, 46, z1); win('z', 2.6, 3.05, 20, 46, z1);
+      win('z', .95, 1.4, 74, 100, z1); win('z', 2.6, 3.05, 74, 100, z1);
+      door(1.72, 2.28, 5, 48, z1, false);          // الباب الرئيسي
+      door(1.74, 2.26, F1 + 2, F1 + 40, z1, true);   // باب الطارمة
+      // نوافذ الجانب الأيمن
+      win('x', .85, 1.25, 20, 46, x1); win('x', 1.7, 2.1, 20, 46, x1);
+      win('x', .85, 1.25, 74, 100, x1); win('x', 1.7, 2.1, 74, 100, x1);
+      // ظل تحت الطارمة
+      poly(g, [p(x0, z1, F1), p(x1, z1, F1), p(x1, z1, 38), p(x0, z1, 38)], 'rgba(30,18,6,.22)');
+
+      /* --- أرضية الطارمة + أعمدة الطابق الأرضي --- */
+      box(.85, 3.15, z1, 3.3, 0, 5, '#d6d2c6', '#b3afa4', '#99958a');
+      [.95, 3.05].forEach(function (cx) { box(cx - .07, cx + .07, 3.13, 3.27, 5, F1 - 4, '#f2e8d0', '#e4d6b4', '#bfa97e'); });
+
+      /* --- أرضية الطارمة العلوية (الشناشيل الخشبية) --- */
+      poly(g, [p(.85, z1, F1), p(3.15, z1, F1), p(3.15, 3.3, F1), p(.85, 3.3, F1)], lg(g, p(.85, z1, F1)[1], p(3.15, 3.3, F1)[1], '#9a7650', '#7d5c3a'), '#4f351d', 1);
+      for (t = 1; t < 6; t++) ln(g, p(.85 + t * .383, z1, F1), p(.85 + t * .383, 3.3, F1), 'rgba(40,24,8,.35)', .8);
+      poly(g, [p(.85, 3.3, F1), p(3.15, 3.3, F1), p(3.15, 3.3, F1 - 6), p(.85, 3.3, F1 - 6)], '#6b4a2b');
+      poly(g, [p(3.15, 3.3, F1), p(3.15, z1, F1), p(3.15, z1, F1 - 6), p(3.15, 3.3, F1 - 6)], '#4f351d');
+      // درابزين خشبي
+      function rail(a, b, fixed, plane) { function w(u, h) { return plane === 'z' ? p(u, fixed, h) : p(fixed, u, h); }
+        var n = Math.round(Math.abs(b - a) / .16), k, u;
+        ln(g, w(a, F1 + 4), w(b, F1 + 4), '#7a5532', 2); ln(g, w(a, F1 + 22), w(b, F1 + 22), '#9c6f3b', 3); ln(g, w(a, F1 + 23.5), w(b, F1 + 23.5), '#d2a768', 1);
+        for (k = 0; k <= n; k++) { u = a + (b - a) * k / n; ln(g, w(u, F1 + 4), w(u, F1 + 22), '#8c6234', 1.8); } }
+      rail(z1, 3.25, .92, 'x'); rail(.93, 3.12, 3.25, 'z'); rail(z1, 3.25, 3.12, 'x');
+
+      /* --- السقف المائل (يغطي الطارمة) --- */
+      var A = p(.45, 3.4, 118), B = p(3.55, 3.4, 118), Cc = p(3.55, .3, 118), rl = p(1.4, 1.85, 170), rr = p(2.6, 1.85, 170), k2;
       poly(g, [A, B, rr, rl], lg(g, rl[1], A[1], '#d4704a', '#a8452c')); poly(g, [B, Cc, rr], lg(g, rr[1], B[1], '#a44832', '#73301f'));
-      for (i = 1; i < 8; i++) {
-        var t = i / 8; ln(g, lerp(A, rl, t), lerp(B, rr, t), 'rgba(70,20,8,.38)', 1); ln(g, [lerp(A, rl, t)[0], lerp(A, rl, t)[1] + 1], [lerp(B, rr, t)[0], lerp(B, rr, t)[1] + 1], 'rgba(255,205,170,.22)', .8);
-        ln(g, lerp(B, rr, t), lerp(Cc, rr, t), 'rgba(40,10,5,.35)', 1);
+      for (i = 1; i < 10; i++) {
+        k2 = i / 10; ln(g, lerp(A, rl, k2), lerp(B, rr, k2), 'rgba(70,20,8,.38)', 1); ln(g, [lerp(A, rl, k2)[0], lerp(A, rl, k2)[1] + 1], [lerp(B, rr, k2)[0], lerp(B, rr, k2)[1] + 1], 'rgba(255,205,170,.22)', .8);
+        ln(g, lerp(B, rr, k2), lerp(Cc, rr, k2), 'rgba(40,10,5,.35)', 1);
       }
       ln(g, A, B, '#5a2a1a', 2.6); ln(g, B, Cc, '#44200f', 2.6); ln(g, rl, rr, '#6f2a1b', 3.2); ln(g, A, rl, 'rgba(60,20,10,.4)', 1);
+      // ظل السقف على الطارمة
+      poly(g, [p(.85, 3.3, F1 + 24), p(3.15, 3.3, F1 + 24), p(3.15, 3.3, F1 + 50), p(.85, 3.3, F1 + 50)], 'rgba(0,0,0,0)');
+      // مدخنة
+      box(2.95, 3.1, 1.05, 1.25, 141, 182, '#4a2c22', '#9a5a44', '#6d3a2b');
+
+      /* --- أعمدة الطارمة العلوية الحاملة للسقف --- */
+      [.95, 3.05].forEach(function (cx) { box(cx - .06, cx + .06, 3.19, 3.31, F1, 115, '#f2e8d0', '#e8dbb8', '#c2ab80'); });
+
+      /* --- نباتات وجرّة فخار في الحوش --- */
+      [[.45, 3.35], [3.55, 3.45], [.4, 1.7]].forEach(function (b) { var q = p(b[0], b[1], 8);
+        g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(q[0] + 4, q[1] + 8, 13, 4, 0, 0, 7); g.fill();
+        blob(g, q[0] - 6, q[1], 9, '#8fcf5a', '#3f8a2f'); blob(g, q[0] + 6, q[1] - 1, 10, '#7cc047', '#2f7425'); blob(g, q[0], q[1] - 8, 9, '#98d862', '#3f8a2f'); });
+      var jq = p(3.55, 2.75, 0);
+      g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(jq[0] + 3, jq[1] + 2, 9, 3, 0, 0, 7); g.fill();
+      var jg = g.createLinearGradient(jq[0] - 8, 0, jq[0] + 8, 0); jg.addColorStop(0, '#d8a070'); jg.addColorStop(.5, '#b87a4c'); jg.addColorStop(1, '#7a4a2a');
+      g.fillStyle = jg; g.beginPath(); g.moveTo(jq[0] - 4, jq[1] - 22); g.quadraticCurveTo(jq[0] - 11, jq[1] - 8, jq[0] - 5, jq[1]); g.lineTo(jq[0] + 5, jq[1]); g.quadraticCurveTo(jq[0] + 11, jq[1] - 8, jq[0] + 4, jq[1] - 22); g.closePath(); g.fill();
+      g.fillStyle = '#9a6038'; g.beginPath(); g.ellipse(jq[0], jq[1] - 22, 5, 2, 0, 0, 7); g.fill();
+
+      /* --- السور الأمامي والأيمن + البوابة --- */
+      box(0, 1.42, 4 - T, 4, 0, WL, '#ece9df', '#d1cdc1', '#a9a598');
+      box(2.58, 4 - T, 4 - T, 4, 0, WL, '#ece9df', '#d1cdc1', '#a9a598');
+      box(4 - T, 4, T, 4, 0, WL, '#e3e0d6', '#c4c0b4', '#a39f93');
+      [1.42, 2.5].forEach(function (a) { box(a - .02, a + .16, 3.82, 4.02, 0, 28, '#f1eee4', '#d9d5c9', '#aaa699'); box(a - .05, a + .19, 3.79, 4.05, 28, 33, '#f7f5ee', '#e2dfd3', '#b7b3a5'); });
     });
   }
 
@@ -244,13 +316,18 @@
 
   function rebuild() {
     var d = G.data, x, z, n = [], k, p, c, r;
-    Object.keys(d.tiles).forEach(function (key) { p = key.split(','); x = +p[0]; z = +p[1]; n.push({ k: 'tile', x: x, z: z, t: d.tiles[key], s: x + z }); });
+    var hs = HS.x + HS.z + HS.w + HS.d - .5, hx1 = HS.x + HS.w, hz1 = HS.z + HS.d;
+    Object.keys(d.tiles).forEach(function (key) {
+      p = key.split(','); x = +p[0]; z = +p[1]; var sv = x + z;
+      if ((x >= hx1 && x <= 9 && z >= HS.z && z < hz1) || (z >= hz1 && z <= 9 && x >= HS.x && x < hx1)) sv = Math.max(sv, hs + .1);
+      n.push({ k: 'tile', x: x, z: z, t: d.tiles[key], s: sv });
+    });
     for (z = X0; z < X1; z++) for (x = X0; x < X1; x++) {
       if (!Grid.chunkOf(x, z) || G.isOwned(x, z)) continue;
       r = hash(x, z);
       if (r < .075) { k = hash(z, x); n.push({ k: 'tree', x: x, z: z, v: k < .3 ? 1 : k < .6 ? 0 : k < .78 ? 2 : 3, s: x + z }); }
     }
-    n.push({ k: 'house', x: HS.x, z: HS.z, s: HS.x + HS.z + HS.w + HS.d - .5 });
+    n.push({ k: 'house', x: HS.x, z: HS.z, s: hs });
     for (z = -1; z <= 1; z++) for (x = -1; x <= 1; x++) {
       if (d.chunks.indexOf(Grid.ckey(x, z)) >= 0) continue;
       c = G.canBuyChunk(x, z); n.push({ k: 'sign', x: x * 11 + 5, z: z * 11 + 5, buy: !!c.adjacent, price: G.landPrice(), s: x * 11 + z * 11 + 10 });
@@ -261,19 +338,29 @@
   }
 
   function calcBadges(now) {
-    var per = {}, out = [], seed = G.data.seed;
+    var per = {}, out = [], seed = G.data.seed, hoeMode = G.data.tool === 'hoe';
+    function ent(ck, cx, cz) { return per[ck] || (per[ck] = { cx: cx, cz: cz, s: [0, 0, 0], d: [0, 0, 0], r: [0, 0, 0], h: [0, 0, 0] }); }
     Object.keys(G.data.tiles).forEach(function (key) {
       var t = G.data.tiles[key]; if (t.t !== 'crop' && t.t !== 'soil') return;
       var p = key.split(','), x = +p[0], z = +p[1], c = Grid.chunkOf(x, z); if (!c) return;
-      var ck = Grid.ckey(c.cx, c.cz), e = per[ck] || (per[ck] = { cx: c.cx, cz: c.cz, s: [0, 0, 0], d: [0, 0, 0], r: [0, 0, 0] });
+      var e = ent(Grid.ckey(c.cx, c.cz), c.cx, c.cz);
       var a = t.t === 'soil' ? e.s : G.isRipe(t) ? e.r : G.isWet(t, now) ? null : e.d; if (a) { a[0]++; a[1] += x; a[2] += z; }
     });
+    if (hoeMode) G.data.chunks.forEach(function (ck) {      // مربعات عشبية فارغة تنتظر الحراثة
+      var p = ck.split(','), cx = +p[0], cz = +p[1], e = ent(ck, cx, cz), x, z;
+      for (z = cz * C.PITCH; z < cz * C.PITCH + C.CHUNK; z++) for (x = cx * C.PITCH; x < cx * C.PITCH + C.CHUNK; x++) {
+        if (G.getTile(x, z) || G.isHouse(x, z)) continue; e.h[0]++; e.h[1] += x; e.h[2] += z;
+      }
+    });
     Object.keys(per).forEach(function (ck) {
-      var e = per[ck], list = [], i;
+      var e = per[ck], list = [], i, bx, bz;
+      if (e.h[0]) list.push({ kind: 'hoe', v: e.h });
       if (e.s[0]) list.push({ kind: 'plant', icon: CR[seed] ? CR[seed].icon : '🌱', v: e.s });
       if (e.d[0]) list.push({ kind: 'water', v: e.d });
       if (e.r[0]) list.push({ kind: 'harvest', v: e.r });
-      for (i = 0; i < list.length; i++) out.push({ kind: list[i].kind, icon: list[i].icon, cx: e.cx, cz: e.cz, n: list[i].v[0], x: list[i].v[1] / list[i].v[0] + .5, z: list[i].v[2] / list[i].v[0] + .5, ox: (i - (list.length - 1) / 2) * 48 });
+      for (i = 0; i < list.length; i++) { bx = list[i].v[1] / list[i].v[0] + .5; bz = list[i].v[2] / list[i].v[0] + .5;
+        if (e.cx === 0 && e.cz === 0 && bx > HS.x - .8 && bx < HS.x + HS.w + .8 && bz > HS.z - .8 && bz < HS.z + HS.d + .8) { bx = HS.x + HS.w / 2; bz = HS.z + HS.d + 1.4; } // لا تغطي الزر البيت
+        out.push({ kind: list[i].kind, icon: list[i].icon, cx: e.cx, cz: e.cz, n: list[i].v[0], x: bx, z: bz, ox: (i - (list.length - 1) / 2) * 48 }); }
     });
     badges = out;
   }
@@ -286,8 +373,8 @@
       ctx.save(); ctx.translate(q[0] + b.ox * s, q[1] + bob - 6 * s); ctx.scale(s, s);
       ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 30, 12, 3.5, 0, 0, 7); ctx.fill();
       poly(ctx, [[-7, 15], [0, 25], [7, 15]], '#d9a93f');
-      ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.fillStyle = lg(ctx, -19, 19, '#fffaf0', b.kind === 'water' ? '#cfeaf8' : b.kind === 'plant' ? '#d8f0b8' : '#f3e2b0'); ctx.fill(); ctx.strokeStyle = '#d9a93f'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'water' ? '💧' : b.kind === 'plant' ? b.icon : '🧺', 0, 1);
+      ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.fillStyle = lg(ctx, -19, 19, '#fffaf0', b.kind === 'water' ? '#cfeaf8' : b.kind === 'plant' ? '#d8f0b8' : b.kind === 'hoe' ? '#e6c9a0' : '#f3e2b0'); ctx.fill(); ctx.strokeStyle = '#d9a93f'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'water' ? '💧' : b.kind === 'plant' ? b.icon : b.kind === 'hoe' ? '⛏️' : '🧺', 0, 1);
       ctx.fillStyle = '#3b2a14'; ctx.beginPath(); ctx.arc(14, -14, 8.5, 0, 7); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(b.n > 99 ? '99+' : b.n, 14, -13.5);
       ctx.restore();
@@ -344,7 +431,7 @@
     } else if (o.k === 'tree') {
       q = px(o.x + .5, o.z + .5, ELEV); k = Math.sin(time * 1.1 + o.x * .9 + o.z) * .018;
       ctx.save(); ctx.translate(q[0], q[1]); ctx.transform(1, 0, k, 1, 0, 0); var sc = o.sc || 1; ctx.drawImage(spr['t' + o.v], -55 * sc, -122 * sc, 110 * sc, 140 * sc); ctx.restore();
-    } else if (o.k === 'house') { q = px(o.x, o.z, ELEV); ctx.drawImage(spr.house, q[0] - 85, q[1] - 105, 170, 180); }
+    } else if (o.k === 'house') { q = px(o.x, o.z, ELEV); ctx.drawImage(spr.house, q[0] - 150, q[1] - 232, 300, 370); }
     else sign(o);
   }
   function burst(x, z) {

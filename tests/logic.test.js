@@ -13,9 +13,15 @@ ok(G.data.coins === 120 && G.data.chunks.length === 1, 'new game');
 ok(FW.Grid.isCanal(10) && FW.Grid.isCanal(-1) && FW.Grid.isCanal(21) && FW.Grid.isCanal(-12) && !FW.Grid.isCanal(9), 'canals');
 ok(FW.Grid.chunkOf(0, 0).cx === 0 && FW.Grid.chunkOf(-2, 11).cx === -1 && FW.Grid.chunkOf(-2, 11).cz === 1 && FW.Grid.chunkOf(10, 3) === null, 'chunkOf');
 // البيت والقناة
-ok(G.apply('hoe', 4, 4, T0).ok === false, 'house blocked');
+ok(G.apply('hoe', 4, 4, T0).ok === false && G.apply('hoe', 3, 6, T0).ok === false && G.apply('hoe', 6, 3, T0).ok === false, 'house compound blocked');
 ok(G.apply('hoe', 10, 3, T0).ok === false, 'canal blocked');
 ok(G.apply('hoe', 12, 3, T0).ok === false, 'unowned blocked');
+// حراثة الأرض كلها بضغطة واحدة
+var hn = G.applyChunk('hoe', 0, 0);
+ok(hn === 100 - 16, 'hoe chunk skips house 4x4: ' + hn);
+ok(G.getTile(0, 0).t === 'soil' && !G.getTile(4, 4), 'chunk hoe result');
+ok(G.applyChunk('hoe', 0, 0) === 0, 'second chunk hoe does nothing');
+G.data.tiles = {};
 // دورة المحصول
 ok(G.apply('plant', 1, 1, T0).ok === false, 'plant needs soil');
 ok(G.apply('hoe', 1, 1, T0).ok, 'hoe');
@@ -52,11 +58,11 @@ ok(G.buyChunk(1, 0).ok && G.data.coins === 850 && G.isOwned(12, 3), 'buy land');
 ok(G.landPrice() === 300, 'price grows');
 ok(G.canBuyChunk(1, 1).ok, 'now adjacent');
 // حفظ وتحميل مع تقدم بعيداً عن اللعبة
-G.apply('hoe', 3, 3, T0); G.apply('plant', 3, 3, T0); G.apply('water', 3, 3, T0);
+G.apply('hoe', 1, 5, T0); G.apply('plant', 1, 5, T0); G.apply('water', 1, 5, T0);
 ok(G.save(), 'save');
 G.load(T0 + 3600000);
-ok(G.data.chunks.length === 2 && G.isRipe(G.getTile(3, 3)) === false, 'offline: only watered time counts (27s of 45s)');
-ok(Math.abs(G.progress(G.getTile(3, 3)) - 0.6) < 0.001, 'offline progress');
+ok(G.data.chunks.length === 2 && G.isRipe(G.getTile(1, 5)) === false, 'offline: only watered time counts (27s of 45s)');
+ok(Math.abs(G.progress(G.getTile(1, 5)) - 0.6) < 0.001, 'offline progress');
 // حفظ تالف
 store['farmworld_save_v1'] = '{bad json';
 G.load(T0); ok(G.data.coins === 120, 'corrupt save falls back');

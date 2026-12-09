@@ -31,6 +31,25 @@
     $('modalClose').addEventListener('click', UI.closeModal);
     $('modal').addEventListener('click', function (e) { if (e.target.id === 'modal') UI.closeModal(); });
     $('modalBody').addEventListener('click', onModalAction);
+    $('modalBody').addEventListener('pointerdown', function (e) {        // السهم: ضغطة = خطوة، استمرار الضغط = تسارع
+      var b = e.target.closest('[data-step]'); if (!b || !modalState) return;
+      e.preventDefault(); stopHold();
+      var id = b.getAttribute('data-id'), st = b.getAttribute('data-step'), n = 0;
+      stepBy(id, st);
+      if (st === 'max') return;
+      holdT = setTimeout(function () {
+        holdI = setInterval(function () { n++; stepBy(id, (+st) * (1 + Math.floor(n / 6))); }, 80);
+      }, 380);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { $('modalBody').addEventListener(ev, stopHold); });
+    document.addEventListener('pointerup', stopHold);
+    $('modalBody').addEventListener('input', function (e) {
+      var el = e.target, id = el.getAttribute('data-slide') || el.getAttribute('data-qty');
+      if (id && modalState) setQty(id, +el.value);
+    });
+    $('modalBody').addEventListener('change', function (e) {
+      var id = e.target.getAttribute('data-qty'); if (id && modalState) { e.target.value = modalState.qty[id]; }
+    });
     $('modalTabs').addEventListener('click', function (e) {
       var b = e.target.closest('[data-tab]'); if (b) UI.openShop(b.getAttribute('data-tab'));
     });
@@ -62,6 +81,29 @@
   UI.openMenu = function () { show({ type: 'menu' }); };
   UI.confirm = function (title, msg, label, fn) { show({ type: 'confirm', title: title, msg: msg, label: label, fn: fn }); };
 
+  /* ---------- شراء البذور بالأسهم والمنزلق ---------- */
+  function maxSeeds(id) { return Math.floor(G.data.coins / CR[id].seed); }
+  function seedQty(id, max) {
+    var q = modalState && modalState.qty && modalState.qty[id]; q = q === undefined ? 1 : q;
+    q = Math.max(max >= 1 ? 1 : 0, Math.min(max, Math.floor(q) || 0));
+    if (modalState && modalState.qty) modalState.qty[id] = q; return q;
+  }
+  function buyLabel(id, q) { return q < 1 ? 'عملاتك لا تكفي' : 'شراء ‎' + q + ' بذرة ‎= ‎' + (q * CR[id].seed) + ' 🪙'; }
+  function setQty(id, v) {                       // تحديث الصف مباشرة بدون إعادة رسم (حتى لا يتقطع السحب)
+    var max = maxSeeds(id), row = $('modalBody').querySelector('[data-row="' + id + '"]'); if (!row) return;
+    if (modalState.qty === undefined) modalState.qty = {};
+    modalState.qty[id] = Math.max(max >= 1 ? 1 : 0, Math.min(max, Math.floor(v) || 0));
+    var q = modalState.qty[id], inp = row.querySelector('[data-qty]'), sl = row.querySelector('[data-slide]'), bt = row.querySelector('[data-act="buyqty"]');
+    if (document.activeElement !== inp) inp.value = q;
+    sl.value = Math.max(1, q); bt.textContent = buyLabel(id, q); bt.disabled = q < 1;
+  }
+  function stepBy(id, st) {
+    var cur = modalState.qty && modalState.qty[id] !== undefined ? modalState.qty[id] : 1;
+    setQty(id, st === 'max' ? maxSeeds(id) : cur + (+st));
+  }
+  var holdT = null, holdI = null;
+  function stopHold() { clearTimeout(holdT); clearInterval(holdI); holdT = holdI = null; }
+
   function renderModal() {
     var s = modalState, d = G.data, h = '', tabs = '';
     if (s.type === 'shop') {
@@ -70,12 +112,18 @@
         return '<button class="tab' + (s.tab === t[0] ? ' active' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
       }).join('');
       if (s.tab === 'seeds') {
+        s.qty = s.qty || {};
         h = FW.CROP_ORDER.map(function (id) {
-          var c = CR[id];
-          return '<div class="row"><div class="ic">' + c.icon + '</div><div class="info"><b>' + c.name + '</b><small>ينضج خلال ' + c.time +
-            ' ثانية (مع الري) • الإنتاج ' + c.yield + ' • عندك ' + d.seeds[id] + ' بذرة</small></div>' +
-            '<button class="btn" data-act="buyseed" data-id="' + id + '" data-n="1">×1 ‎' + c.seed + '🪙</button>' +
-            '<button class="btn" data-act="buyseed" data-id="' + id + '" data-n="5">×5 ‎' + c.seed * 5 + '🪙</button></div>';
+          var c = CR[id], max = Math.floor(d.coins / c.seed), q = seedQty(id, max);
+          return '<div class="row seedrow" data-row="' + id + '"><div class="top"><div class="ic">' + c.icon + '</div><div class="info"><b>' + c.name +
+            '</b><small>ينضج خلال ' + c.time + ' ثانية (مع الري) • الإنتاج ' + c.yield + ' • عندك ' + d.seeds[id] + ' بذرة</small></div></div>' +
+            '<div class="buyctl">' +
+            '<button class="step" data-step="-10" data-id="' + id + '">«</button><button class="step" data-step="-1" data-id="' + id + '">‹</button>' +
+            '<input class="qty" type="number" inputmode="numeric" min="0" data-qty="' + id + '" value="' + q + '">' +
+            '<button class="step" data-step="1" data-id="' + id + '">›</button><button class="step" data-step="10" data-id="' + id + '">»</button>' +
+            '<button class="step max" data-step="max" data-id="' + id + '">الأقصى</button></div>' +
+            '<input class="slide" type="range" min="1" max="' + Math.max(1, max) + '" value="' + Math.max(1, q) + '" data-slide="' + id + '"' + (max < 1 ? ' disabled' : '') + '>' +
+            '<button class="btn wide buy" data-act="buyqty" data-id="' + id + '"' + (q < 1 ? ' disabled' : '') + '>' + buyLabel(id, q) + '</button></div>';
         }).join('');
       } else if (s.tab === 'sell') {
         h = FW.CROP_ORDER.map(function (id) {
@@ -112,7 +160,11 @@
   function onModalAction(e) {
     var b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     var a = b.getAttribute('data-act'), r;
-    if (a === 'buyseed') { r = G.buySeed(b.getAttribute('data-id'), +b.getAttribute('data-n')); if (!r.ok) UI.toast(r.msg); }
+    if (a === 'buyqty') {
+      var bid = b.getAttribute('data-id'), bq = (modalState.qty && modalState.qty[bid]) || 0;
+      r = G.buySeed(bid, bq); UI.toast(r.ok ? 'تم شراء ' + bq + ' بذرة ' + CR[bid].icon : r.msg);
+    }
+    else if (a === 'buyseed') { r = G.buySeed(b.getAttribute('data-id'), +b.getAttribute('data-n')); if (!r.ok) UI.toast(r.msg); }
     else if (a === 'sell') { r = G.sell(b.getAttribute('data-id')); UI.toast(r.msg); }
     else if (a === 'buyland') { UI.askBuyLand(+b.getAttribute('data-cx'), +b.getAttribute('data-cz')); }
     else if (a === 'savenow') { UI.toast(G.save() ? 'تم الحفظ ✅' : 'تعذر الحفظ'); }
@@ -140,6 +192,7 @@
   };
   UI.onBadge = function (b) {
     var n = G.applyChunk(b.kind, b.cx, b.cz);
+    if (b.kind === 'hoe') { UI.toast(n ? 'تم حرث ' + n + ' مربع ⛏️' : 'لا يوجد ما يُحرث'); return; }
     if (b.kind === 'plant') {
       var def = CR[G.data.seed];
       if (!n) { UI.toast('لا توجد بذور ' + def.name + ' — اشترِ من المتجر'); UI.openShop('seeds'); return; }

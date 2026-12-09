@@ -49,6 +49,7 @@
         Object.keys(s.tiles).forEach(function (k) {
           var t = s.tiles[k], p = k.split(',');
           if (!t || p.length !== 2) return;
+          if (Game.isHouse(+p[0], +p[1])) return; // البيت صار أكبر: نتجاهل أي مربعات قديمة تحته
           if (t.t === 'soil' || t.t === 'fence' || (t.t === 'crop' && CR[t.c])) d.tiles[k] = t;
         });
       }
@@ -184,11 +185,15 @@
   Game.applyChunk = function (tool, cx, cz) {
     var now = Date.now(), n = 0, x, z, t, r, want = tool === 'plant' ? 'soil' : 'crop';
     for (z = cz * C.PITCH; z < cz * C.PITCH + C.CHUNK; z++) for (x = cx * C.PITCH; x < cx * C.PITCH + C.CHUNK; x++) {
-      t = Game.getTile(x, z); if (!t || t.t !== want) continue;
-      if (want === 'crop') {
-        Game.advance(t, now);
-        if (tool === 'water' && (Game.isRipe(t) || Game.isWet(t, now))) continue;
-        if (tool === 'harvest' && !Game.isRipe(t)) continue;
+      t = Game.getTile(x, z);
+      if (tool === 'hoe') { if (t || Game.isHouse(x, z)) continue; }   // حراثة كل الأرض الفارغة دفعة واحدة
+      else {
+        if (!t || t.t !== want) continue;
+        if (want === 'crop') {
+          Game.advance(t, now);
+          if (tool === 'water' && (Game.isRipe(t) || Game.isWet(t, now))) continue;
+          if (tool === 'harvest' && !Game.isRipe(t)) continue;
+        }
       }
       r = Game.apply(tool, x, z, now); if (r.ok) n++; else if (r.needSeeds) return n;
     }

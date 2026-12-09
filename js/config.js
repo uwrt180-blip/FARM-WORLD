@@ -2,7 +2,7 @@
 (function () {
   var FW = window.FW = window.FW || {};
   FW.CONFIG = {
-    VERSION: 1, BUILD: 'v4',
+    VERSION: 1, BUILD: 'v5',
     SAVE_KEY: 'farmworld_save_v1',
     CHUNK: 10,          // أبعاد الأرض الواحدة 10×10
     PITCH: 11,          // 10 مربعات + قناة ماء واحدة
@@ -12,7 +12,7 @@
     LAND_BASE: 150,     // سعر الأرض = LAND_BASE × عدد الأراضي المملوكة
     WET_FACTOR: 0.6,    // مدة بقاء التربة مبللة نسبةً إلى زمن النمو
     AUTOSAVE_MS: 5000,
-    HOUSE: { x: 4, z: 4, w: 2, d: 2 }
+    HOUSE: { x: 3, z: 3, w: 4, d: 4 }   // بيت المزارع الكبير مع الحوش
   };
   // time: زمن النمو بالثواني (مع الري) | seed: سعر البذرة | price: سعر بيع الوحدة
   FW.CROPS = {
