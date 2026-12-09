@@ -2,7 +2,7 @@
 (function () {
   var FW = window.FW = window.FW || {};
   FW.CONFIG = {
-    VERSION: 1, BUILD: 'v11',
+    VERSION: 1, BUILD: 'v12',
     SAVE_KEY: 'farmworld_save_v1',
     CHUNK: 10,          // أبعاد الأرض الواحدة 10×10
     PITCH: 11,          // 10 مربعات + قناة ماء واحدة
@@ -20,7 +20,15 @@
     GOAT_COST: 150, GOAT_MAX: 6, MILK_SEC: 240, MILK_CAP: 40, MILK_PRICE: 14,   // الماعز والحليب
     COW_COST: 300, COW_MAX: 4, BUF_COST: 400, BUF_MAX: 4, COWMILK_SEC: 300, BUFMILK_SEC: 360, MILK2_CAP: 40, MILK2_PRICE: 22,   // البقر والجاموس
     SHEEP_COST: 200, SHEEP_MAX: 6, OSTR_COST: 500, OSTR_MAX: 3, WOOL_SEC: 420, OEGG_SEC: 900, PROD3_CAP: 30, WOOL_PRICE: 12, OEGG_PRICE: 60,   // النعاج والنعام
-    HOUSE: { x: 3, z: 3, w: 4, d: 4 }   // بيت المزارع الكبير مع الحوش
+    HOUSE: { x: 3, z: 3, w: 4, d: 4 },  // بيت المزارع الكبير مع الحوش
+    // الشاحنة: تجي للمزرعة، تحمّل كل المنتجات، تروح تبيعها بالسوق وترجع بالعملات (المدد بالمللي ثانية)
+    TRUCK: {
+      ARR: 10000, LOAD: 3000, LEAVE: 8000,     // وصول، تحميل، مغادرة
+      TRIP: 60000, TRIP_MIN: 40000, TRIP_LVL: 500,   // مدة الرحلة الكاملة (تقل 0.5 ثانية كل مستوى لحد 40 ثانية)
+      AUTO_EVERY: 90000, AUTO_MIN: 8,          // الزيارة التلقائية: كل 90 ثانية إذا اجتمع 8 منتجات أو أكثر
+      BONUS: 1.15, BONUS_LVL: 0.01, BONUS_MAX: 1.6,   // سعر أعلى من المتجر +15% ويزيد 1% كل مستوى (لحد +60%)
+      STOP: { x: 4.5, z: 10.5 }                // مكان وقوف الشاحنة قدام بيت المزارع
+    }
   };
   // time: زمن النمو بالثواني (مع الري) | seed: سعر البذرة | price: سعر بيع الوحدة
   FW.CROPS = {

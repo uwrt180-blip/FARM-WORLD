@@ -58,8 +58,41 @@
       var b = e.target.closest('[data-tab]'); if (b) UI.openShop(b.getAttribute('data-tab'));
     });
     G.on(function (type) { if (type === 'inv' || type === 'pref' || type === 'reset' || type === 'chunks') UI.refresh(); });
+    $('btnAch').addEventListener('click', UI.openAch);
+    $('btnTruck').addEventListener('click', UI.openTruck);
+    G.on(function (type, p) {
+      if (type === 'levelup') UI.banner('🎉', 'مستوى جديد: ' + p.level, 'جائزة المستوى +' + p.reward + ' 🪙');
+      else if (type === 'ach') UI.banner(p.icon, 'إنجاز: ' + p.name + ' ' + toRoman(p.tier), '+' + p.reward + ' 🪙  •  +' + p.xp + ' خبرة');
+      else if (type === 'truckback') UI.banner('🚚', 'الشاحنة رجعت!', 'جابت ' + p.value + ' 🪙 — اضغط فقاعة 💰 لتستلم');
+      if (type === 'xp' || type === 'levelup' || type === 'truck' || type === 'reset' || type === 'inv') UI.refreshLevel();
+      if ((type === 'truck' || type === 'ach') && modalState && (modalState.type === 'truck' || modalState.type === 'ach')) renderModal();
+    });
+    setInterval(function () { var el = $('truckStat'); if (el && modalState && modalState.type === 'truck') el.innerHTML = truckStatus(); }, 1000);
     UI.refresh();
   };
+
+  /* ---------- المستوى والخبرة والإشعارات ---------- */
+  function toRoman(n) { return n > 1 ? '(' + n + ')' : ''; }
+  UI.refreshLevel = function () {
+    var d = G.data; if (!d || !d.truck) return;
+    var li = G.levelInfo();
+    $('lvlNum').textContent = li.level; $('xpFill').style.width = (li.pct * 100).toFixed(1) + '%';
+    $('xpTxt').textContent = li.xp + ' / ' + li.need + ' XP';
+    $('btnTruck').classList.toggle('alert', d.truck.st === 'parked');
+  };
+  var bannerQ = [], bannerBusy = false;
+  UI.banner = function (icon, title, sub) {
+    if (bannerQ.length > 5) bannerQ.shift();
+    bannerQ.push([icon, title, sub]); if (!bannerBusy) nextBanner();
+  };
+  function nextBanner() {
+    var b = $('banner'), it = bannerQ.shift();
+    if (!it) { bannerBusy = false; b.classList.add('hidden'); return; }
+    bannerBusy = true;
+    b.innerHTML = '<span class="bi">' + it[0] + '</span><div><b>' + it[1] + '</b><small>' + it[2] + '</small></div>';
+    b.classList.remove('hidden', 'pop'); void b.offsetWidth; b.classList.add('pop');
+    setTimeout(nextBanner, 2600);
+  }
 
   UI.refresh = function () {
     var d = G.data;
@@ -76,6 +109,7 @@
       return '<button class="seed' + (d.seed === id ? ' active' : '') + '" data-seed="' + id + '"><span class="ic">' + c.icon +
         '</span><span class="lb">' + c.name + '</span><i>' + d.seeds[id] + '</i></button>';
     }).join('');
+    UI.refreshLevel();
     if (modalState) renderModal();
   };
 
@@ -84,6 +118,8 @@
   function show(state) { modalState = state; $('modal').classList.remove('hidden'); renderModal(); }
   UI.openShop = function (tab) { show({ type: 'shop', tab: tab || 'seeds' }); };
   UI.openMenu = function () { show({ type: 'menu' }); };
+  UI.openAch = function () { show({ type: 'ach' }); };
+  UI.openTruck = function () { show({ type: 'truck' }); };
   UI.confirm = function (title, msg, label, fn) { show({ type: 'confirm', title: title, msg: msg, label: label, fn: fn }); };
 
   /* ---------- شراء البذور بالأسهم والمنزلق ---------- */
@@ -190,12 +226,53 @@
       h = '<div class="row"><div class="info"><b>FARM WORLD</b><small>الإصدار ' + C.VERSION + ' • الحفظ تلقائي على جهازك • يعمل بدون إنترنت</small></div></div>' +
         '<div class="row"><button class="btn wide" data-act="savenow">💾 حفظ الآن</button></div>' +
         '<div class="row"><button class="btn wide danger" data-act="resetask">🗑️ بدء لعبة جديدة</button></div>';
+    } else if (s.type === 'ach') {
+      $('modalTitle').textContent = '🏆 الإنجازات والمستويات';
+      var li = G.levelInfo();
+      h = '<div class="row"><div class="ic">🏅</div><div class="info"><b>مستواك ' + li.level + ' <span class="tier">♾️ بلا نهاية</span></b><small>' + li.xp + ' / ' + li.need +
+        ' خبرة للمستوى الجاي • كل مستوى يعطيك عملات ويرفع سعر شاحنتك</small><div class="pbar"><i style="width:' + (li.pct * 100).toFixed(1) + '%"></i></div></div></div>' +
+        FW.ACH.map(function (a) {
+          var tier = d.ach[a.id] || 0, tg = G.achTarget(a, tier), val = G.statOf(a), rw = G.achReward(tier);
+          if (tg === null) return '<div class="row done"><div class="ic">' + a.icon + '</div><div class="info"><b>' + a.name + ' <span class="tier">مكتمل ✅</span></b><small>خلصت كل درجات هذا الإنجاز 🎉</small></div></div>';
+          return '<div class="row"><div class="ic">' + a.icon + '</div><div class="info"><b>' + a.name + (tier ? ' <span class="tier">★ ' + tier + '</span>' : '') + '</b><small>' +
+            a.text.replace('{n}', tg) + ' • الجائزة ' + rw.coins + ' 🪙 + ' + rw.xp + ' خبرة</small><div class="pbar"><i style="width:' + Math.min(100, val / tg * 100).toFixed(1) + '%"></i></div><small><bdi dir="ltr">' + Math.min(val, tg) + ' / ' + tg + '</bdi></small></div></div>';
+        }).join('');
+    } else if (s.type === 'truck') {
+      $('modalTitle').textContent = '🚚 شاحنة المزرعة';
+      var cg = G.cargo(), tr = d.truck, mult = Math.round((G.truckMult() - 1) * 100);
+      h = '<div class="row"><div class="truckbox" style="flex:1"><span class="big">🚚</span><div id="truckStat">' + truckStatus() + '</div></div></div>' +
+        (tr.st === 'parked' ? '<div class="row"><button class="btn wide gold" data-act="collecttruck">💰 استلم ' + tr.value + ' 🪙</button></div>' : '') +
+        '<div class="row"><div class="ic">📦</div><div class="info"><b>بالانتظار (' + cg.count + ' منتج)</b><small>' +
+        (cg.items.length ? cg.items.map(function (i) { return i.icon + ' ' + i.name + ' ×' + i.n; }).join(' • ') : 'ماكو شي حالياً — احصد أو اجمع منتجات من الحظائر') +
+        '</small></div></div>' +
+        '<div class="row"><div class="ic">💵</div><div class="info"><b>قيمة الحمولة: ' + cg.value + ' 🪙</b><small>الشاحنة تشتري بزيادة +' + mult + '% عن المتجر (تزيد 1% كل مستوى لحد +60%) • الرحلة ' + Math.round(G.tripMs() / 1000) + ' ثانية</small></div></div>' +
+        '<div class="row"><button class="btn wide gold" ' + (tr.st === 'idle' && cg.count > 0 ? '' : 'disabled ') + 'data-act="calltruck">📞 استدعاء الشاحنة هسه</button></div>' +
+        '<div class="row"><div class="info"><b>الزيارة التلقائية: ' + (tr.auto ? 'شغالة ✅' : 'مطفية ⛔') + '</b><small>تجي لحالها كل ' + Math.round(C.TRUCK.AUTO_EVERY / 1000) + ' ثانية إذا اجتمع ' + C.TRUCK.AUTO_MIN + ' منتجات أو أكثر. تحمّل المحاصيل ومنتجات الحظائر مباشرة.</small></div>' +
+        '<button class="btn" data-act="toggletruck">' + (tr.auto ? 'إيقاف' : 'تشغيل') + '</button></div>';
     } else if (s.type === 'confirm') {
       $('modalTitle').textContent = s.title;
       h = '<p class="hint">' + s.msg + '</p><div class="row"><button class="btn wide gold" data-act="confirmyes">' + s.label +
         '</button><button class="btn wide" data-act="cancel">إلغاء</button></div>';
     }
     $('modalTabs').innerHTML = tabs; $('modalBody').innerHTML = h;
+  }
+
+  function secs(ms) { return Math.max(0, Math.ceil(ms / 1000)); }
+  function truckStatus() {
+    var d = G.data, tr = d.truck, now = Date.now(), T = C.TRUCK, e;
+    if (tr.st === 'trip') {
+      e = now - tr.t0;
+      if (e < T.ARR) return 'الشاحنة جاية للمزرعة 🚚💨<br>توصل بعد ' + secs(T.ARR - e) + ' ثانية';
+      if (e < T.ARR + T.LOAD) return 'تحمّل المنتجات 📦';
+      if (e < T.ARR + T.LOAD + T.LEAVE) return 'طلعت للسوق وبيدها المنتجات 🛣️';
+      return 'راحت تبيع بالسوق 🏪<br>ترجع بعد ' + secs(tr.dur - e) + ' ثانية';
+    }
+    if (tr.st === 'parked') return 'الشاحنة رجعت وجابت ' + tr.value + ' 🪙<br>استلمها من الزر أو اضغط فقاعة 💰';
+    if (tr.st === 'leave') return 'الشاحنة ماشية للكراج 🅿️';
+    var cg = G.cargo(), left = secs(T.AUTO_EVERY - (now - tr.end));
+    if (!cg.count) return 'الشاحنة واقفة بالكراج 🅿️<br>ماكو منتجات حالياً';
+    if (tr.auto && cg.count >= T.AUTO_MIN) return left > 0 ? 'الشاحنة واقفة بالكراج 🅿️<br>تجي تلقائياً بعد ' + left + ' ثانية' : 'الشاحنة بتجي هسه…';
+    return 'الشاحنة واقفة بالكراج 🅿️<br>اضغط «استدعاء» حتى تاخذ المنتجات';
   }
 
   function onModalAction(e) {
@@ -227,6 +304,9 @@
     else if (a === 'savenow') { UI.toast(G.save() ? 'تم الحفظ ✅' : 'تعذر الحفظ'); }
     else if (a === 'resetask') { UI.confirm('بدء لعبة جديدة', 'سيتم حذف كل تقدمك نهائياً. هل أنت متأكد؟', 'نعم، احذف', function () { G.reset(); UI.toast('بدأت لعبة جديدة 🌱'); UI.closeModal(); }); }
     else if (a === 'confirmyes') { var f = modalState.fn; if (f) f(); }
+    else if (a === 'calltruck') { r = G.callTruck(); UI.toast(r.msg); }
+    else if (a === 'collecttruck') { r = G.truckCollect(); UI.toast(r.msg); }
+    else if (a === 'toggletruck') { G.setTruckAuto(!G.data.truck.auto); }
     else if (a === 'cancel') { UI.closeModal(); }
   }
 
@@ -265,6 +345,7 @@
     if (r.needSeeds && !silentFail) UI.openShop('seeds');
   };
   UI.onBadge = function (b) {
+    if (b.kind === 'truck') { var tc = G.truckCollect(); UI.toast(tc.msg); return; }
     if (b.kind === 'egg') { var er = G.collectEggs(); UI.toast(er.msg); return; }
     if (b.kind === 'milk') { var mr = G.collectMilk(); UI.toast(mr.msg); return; }
     if (b.kind === 'prod3') { var p3 = G.collectProd3(); UI.toast(p3.msg); return; }

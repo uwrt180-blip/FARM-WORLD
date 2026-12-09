@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#2f6b2f">
   <title>عالم المزارع - FARM WORLD</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="css/style.css?v=11">
+  <link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body>
   <canvas id="gl"></canvas>
@@ -18,6 +18,13 @@
     <div class="title">🚜 عالم المزارع</div>
     <div class="coins"><span id="coinsVal">0</span><span>🪙</span></div>
   </div>
+  <div id="lvlbar">
+    <div class="lvl"><small>مستوى</small><b id="lvlNum">1</b></div>
+    <div class="xpwrap"><div class="xpfill" id="xpFill"></div><span id="xpTxt">0 / 80 XP</span></div>
+    <button class="round sm" id="btnAch">🏆</button>
+    <button class="round sm" id="btnTruck">🚚</button>
+  </div>
+  <div id="banner" class="hidden"></div>
   <div id="seedbar" class="hidden"></div>
   <div id="toolbar"></div>
   <div id="toast"></div>
@@ -28,13 +35,14 @@
     </div>
   </div>
   <div id="boot"><div class="bt"><div class="logo">🌾</div><h1>عالم المزارع</h1><p>FARM WORLD</p><div class="bar"><i></i></div></div></div>
-  <script src="js/config.js?v=11"></script>
-  <script src="js/save.js?v=11"></script>
-  <script src="js/state.js?v=11"></script>
-  <script src="js/net.js?v=11"></script>
-  <script src="js/world.js?v=11"></script>
-  <script src="js/input.js?v=11"></script>
-  <script src="js/ui.js?v=11"></script>
-  <script src="js/main.js?v=11"></script>
+  <script src="js/config.js?v=12"></script>
+  <script src="js/save.js?v=12"></script>
+  <script src="js/state.js?v=12"></script>
+  <script src="js/progress.js?v=12"></script>
+  <script src="js/net.js?v=12"></script>
+  <script src="js/world.js?v=12"></script>
+  <script src="js/input.js?v=12"></script>
+  <script src="js/ui.js?v=12"></script>
+  <script src="js/main.js?v=12"></script>
 </body>
 </html>

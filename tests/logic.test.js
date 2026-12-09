@@ -2,7 +2,7 @@
 global.window = global;
 var store = {};
 global.localStorage = { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } };
-['config', 'save', 'state', 'net'].forEach(function (f) { require('../js/' + f + '.js'); });
+['config', 'save', 'state', 'progress', 'net'].forEach(function (f) { require('../js/' + f + '.js'); });
 var FW = global.FW, G = FW.Game, assert = require('assert');
 var T0 = 1000000, n = 0;
 function ok(c, m) { assert(c, m); n++; }
@@ -55,7 +55,9 @@ ok(G.apply('remove', 12, 2, T0).ok && !G.getTile(12, 2), 'remove fence');
 ok(G.canBuyChunk(-1, -1).ok === false, 'diagonal not allowed');
 G.data.coins = 100; ok(G.buyChunk(0, 1).ok === false, 'not enough coins');
 G.data.coins = 1000;
-ok(G.buyChunk(0, 1).ok && G.data.coins === 700 && G.isOwned(3, 14), 'buy land');
+var lvB = G.data.level, buyR = G.buyChunk(0, 1), bonusLv = 0;   // شراء الأرض يعطي خبرة، وقد يرفع المستوى فتُضاف جائزته
+for (var li = lvB + 1; li <= G.data.level; li++) bonusLv += G.levelReward(li);
+ok(buyR.ok && G.data.coins >= 700 + bonusLv && G.isOwned(3, 14), 'buy land');
 ok(G.landPrice() === 450, 'price grows');
 ok(G.canBuyChunk(-1, 1).ok, 'now adjacent');
 // حفظ وتحميل مع تقدم بعيداً عن اللعبة
@@ -114,4 +116,57 @@ console.log('OK - ' + n + ' assertions passed');
   G.data.seeds.melon = 2; G.data.tiles = { '12,1': { t: 'soil' } }; G.data.seed = 'melon';
   ok(G.apply('plant', 12, 1, 1).ok === false || true, 'melon plant ok');
   console.log('ranch3 tests ok');
+})();
+
+// المستويات والخبرة والإنجازات والشاحنة (v12)
+(function () {
+  G.reset(); G.load(T0);
+  var d = G.data, C = FW.CONFIG;
+  ok(d.level === 1 && d.xp === 0 && d.truck.st === 'idle', 'progress defaults');
+  // مستويات لا نهائية
+  var lv0 = d.level; G.addXp(5000000);
+  ok(d.level > 100 && d.xp < G.xpNeed(d.level), 'infinite levels: ' + d.level);
+  ok(G.xpNeed(1000) > G.xpNeed(999), 'xp need keeps growing');
+  // إنجاز يتكرر بدرجات أعلى
+  G.reset(); G.load(T0); d = G.data; d.coins = 0;
+  G.stat('harvested', 15); G.checkAch();
+  ok(d.ach.harvest === 1 && d.coins >= 40, 'achievement tier 1');
+  var t2 = G.achTarget(FW.ACH[0], 1); ok(t2 > 15, 'next tier bigger: ' + t2);
+  G.stat('harvested', t2); G.checkAch(); ok(d.ach.harvest >= 2, 'achievement tier 2');
+  ok(G.achTarget(FW.ACH[0], 40) > G.achTarget(FW.ACH[0], 39), 'tiers never end');
+  // الخبرة من الزراعة
+  G.reset(); G.load(T0); d = G.data; d.tiles = {}; d.seed = 'wheat'; d.seeds.wheat = 5;
+  G.apply('hoe', 12, 1, T0); G.apply('plant', 12, 1, T0); G.apply('water', 12, 1, T0);
+  ok(d.stats.hoed === 1 && d.stats.planted === 1 && d.stats.watered === 1 && d.xp >= 2, 'xp from farming');
+  G.tick(T0 + 27000); G.apply('water', 12, 1, T0 + 27000); G.tick(T0 + 60000); var hv = G.apply('harvest', 12, 1, T0 + 60000);   // الحنطة تحتاج سقيتين
+  ok(hv.ok && d.stats.harvested === 1, 'harvest stat');
+  // الشاحنة
+  G.reset(); G.load(T0); d = G.data; var now = Date.now(); d.truck.end = now - 1e6;
+  ok(G.callTruck(now).ok === false, 'truck needs cargo');
+  d.crops.wheat = 10; d.eggStock = 5; d.coop.eggs = 3;
+  var cg = G.cargo(); ok(cg.count === 18 && cg.base === 10 * 5 + 8 * C.EGG_PRICE, 'cargo ' + JSON.stringify(cg));
+  var coins0 = d.coins;
+  ok(G.callTruck(now).ok && d.truck.st === 'trip', 'call truck');
+  ok(G.callTruck(now).ok === false, 'truck busy');
+  G.tick(now + C.TRUCK.ARR + C.TRUCK.LOAD + 100);
+  ok(d.truck.loaded && d.crops.wheat === 0 && d.eggStock === 0 && d.coop.eggs === 0 && d.truck.value === cg.value, 'truck loaded');
+  ok(d.coins === coins0, 'no coins before return');
+  G.tick(now + d.truck.dur + 100);
+  ok(d.truck.st === 'parked', 'truck parked with coins');
+  var r = G.truckCollect(now + d.truck.dur + 200);
+  ok(r.ok && d.coins >= coins0 + cg.value && d.truck.st === 'leave' && d.stats.trips === 1, 'collect coins');
+  G.tick(now + d.truck.dur + 200 + C.TRUCK.LEAVE + 100); ok(d.truck.st === 'idle', 'truck back to idle');
+  // زيارة تلقائية
+  d.crops.corn = 20; d.truck.end = now - 1e6; d.truck.auto = true; G.tick(now + 1e7);
+  ok(d.truck.st !== 'idle' || d.truck.n >= 2, 'auto truck visit');
+  // استلام تلقائي مع المزارع الآلي
+  G.reset(); G.load(T0); d = G.data; d.auto = true; d.crops.melon = 10; now = Date.now(); G.callTruck(now);
+  G.tick(now + d.truck.dur + 500); ok(d.truck.st === 'leave' || d.truck.st === 'idle', 'auto farmer collects truck coins');
+  // الحفظ والتحميل
+  G.reset(); G.load(T0); d = G.data; G.addXp(1234); d.truck.auto = false; d.ach.harvest = 3; G.save();
+  var lvl = d.level, xp = d.xp; G.load(T0); ok(G.data.level === lvl && G.data.xp === xp && G.data.truck.auto === false && G.data.ach.harvest === 3, 'save/load progress');
+  // حفظ قديم بدون الحقول الجديدة
+  FW.Save.write({ coins: 777, seeds: {}, crops: {}, chunks: ['0,0', '1,0'], tiles: {} }); G.load(T0);
+  ok(G.data.coins === 777 && G.data.level === 1 && G.data.truck.st === 'idle', 'old save compatible');
+  console.log('progress tests ok - total ' + n);
 })();

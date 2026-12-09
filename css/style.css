@@ -87,3 +87,27 @@ input { user-select: text; -webkit-user-select: text; font-family: inherit; }
 .btn { border: 2px solid rgba(255,255,255,.55); border-radius: 14px; text-shadow: 0 1px 0 rgba(0,0,0,.35); box-shadow: 0 3px 0 #1f5a1a, 0 4px 6px rgba(0,0,0,.25); }
 .btn.gold { box-shadow: 0 3px 0 #a56a0a, 0 4px 6px rgba(0,0,0,.25); text-shadow: none; }
 .btn:disabled { filter: grayscale(.75); opacity: .6; }
+
+/* ===== v12: المستوى والخبرة والإنجازات والشاحنة ===== */
+#lvlbar { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 54px); left: 10px; right: 10px; display: flex; align-items: center; gap: 8px; direction: ltr; pointer-events: none; z-index: 5; }
+#lvlbar > button { pointer-events: auto; }
+.round.sm { width: 40px; height: 40px; font-size: 18px; flex-shrink: 0; position: relative; }
+.round.sm.alert::after { content: ''; position: absolute; top: -2px; right: -2px; width: 14px; height: 14px; border-radius: 50%; background: #e53935; border: 2px solid #fff; animation: pulse 1s infinite alternate; }
+@keyframes pulse { from { transform: scale(.8); } to { transform: scale(1.25); } }
+.lvl { width: 46px; height: 46px; flex-shrink: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; background: radial-gradient(#ffe38a, #f2b93b); border: 3px solid #fff3c4; box-shadow: 0 3px 8px rgba(0,0,0,.35); color: #5a3416; }
+.lvl small { font-size: 9px; font-weight: 800; } .lvl b { font-size: 18px; font-weight: 900; }
+.xpwrap { position: relative; flex: 1; height: 22px; border-radius: 12px; overflow: hidden; background: rgba(40,28,12,.55); border: 2px solid rgba(255,255,255,.7); box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.xpfill { height: 100%; width: 0; background: linear-gradient(#9be15d, #3fae2a); transition: width .35s; }
+.xpwrap span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+
+#banner { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 112px); left: 50%; transform: translateX(-50%); z-index: 35; display: flex; align-items: center; gap: 10px; min-width: 240px; max-width: 92%; padding: 10px 18px; border-radius: 20px; direction: rtl; background: linear-gradient(#fff3c9, #ffd45a); border: 3px solid #b8690d; box-shadow: 0 6px 18px rgba(0,0,0,.45); pointer-events: none; color: #4a2e10; }
+#banner .bi { font-size: 34px; } #banner b { display: block; font-size: 16px; } #banner small { display: block; font-size: 12px; font-weight: 700; color: #7b5522; margin-top: 2px; }
+#banner.pop { animation: bpop .5s cubic-bezier(.2,1.4,.4,1); }
+@keyframes bpop { from { transform: translateX(-50%) scale(.4); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+
+.pbar { height: 10px; margin-top: 6px; border-radius: 6px; background: rgba(0,0,0,.15); overflow: hidden; direction: ltr; }
+.pbar i { display: block; height: 100%; background: linear-gradient(#9be15d, #3fae2a); }
+.tier { display: inline-block; margin-inline-start: 6px; padding: 1px 8px; border-radius: 10px; background: #b8690d; color: #fff; font-size: 11px; font-weight: 800; vertical-align: middle; }
+.row.done { opacity: .75; }
+.truckbox { text-align: center; padding: 6px 4px 10px; font-weight: 800; line-height: 1.7; }
+.truckbox .big { font-size: 46px; display: block; }
