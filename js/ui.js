@@ -145,7 +145,14 @@
           '<div class="row"><div class="ic">🥚</div><div class="info"><b>بيض في الحظيرة: ' + cp.eggs + '</b><small>اضغط على علامة البيض في المزرعة أو اجمعه من هنا</small></div>' +
           '<button class="btn" ' + (cp.eggs ? '' : 'disabled ') + 'data-act="collecteggs">جمع</button></div>' +
           '<div class="row"><div class="ic">🧺</div><div class="info"><b>بيض جاهز للبيع: ' + d.eggStock + '</b><small>سعر البيضة ' + C.EGG_PRICE + ' 🪙</small></div>' +
-          '<button class="btn gold" ' + (d.eggStock ? '' : 'disabled ') + 'data-act="selleggs">بيع ‎' + d.eggStock * C.EGG_PRICE + '🪙</button></div>';
+          '<button class="btn gold" ' + (d.eggStock ? '' : 'disabled ') + 'data-act="selleggs">بيع ‎' + d.eggStock * C.EGG_PRICE + '🪙</button></div>' +
+          '<div class="row"><div class="ic">🐐</div><div class="info"><b>حظيرة الماعز</b><small>الماعز ' + cp.goats + ' / ' + C.GOAT_MAX +
+          ' • كل ماعزة تدر حليباً كل ' + C.MILK_SEC + ' ثانية • السعر ' + C.GOAT_COST + ' 🪙</small></div>' +
+          '<button class="btn gold" ' + (cp.goats >= C.GOAT_MAX || d.coins < C.GOAT_COST ? 'disabled ' : '') + 'data-act="buygoat">شراء ماعز</button></div>' +
+          '<div class="row"><div class="ic">🥛</div><div class="info"><b>حليب في الحظيرة: ' + cp.milk + ' • جاهز للبيع: ' + d.milkStock + '</b><small>سعر الوحدة ' + C.MILK_PRICE + ' 🪙</small></div>' +
+          '<button class="btn" ' + (cp.milk ? '' : 'disabled ') + 'data-act="collectmilk">جمع</button>' +
+          '<button class="btn gold" ' + (d.milkStock ? '' : 'disabled ') + 'data-act="sellmilk">بيع ‎' + d.milkStock * C.MILK_PRICE + '🪙</button></div>' +
+          '<div class="row"><button class="btn wide" data-act="moveranch">📍 ' + (d.ranch ? 'نقل الحظيرة إلى أرض أخرى' : 'تخصيص أرض للحظيرة') + '</button></div>';
       } else {
         var cx, cz, cells = '';
         for (cz = -1; cz <= 1; cz++) for (cx = -1; cx <= 1; cx++) {
@@ -183,6 +190,10 @@
     else if (a === 'buyhen') { r = G.buyHen(); UI.toast(r.msg); }
     else if (a === 'collecteggs') { r = G.collectEggs(); UI.toast(r.msg); }
     else if (a === 'selleggs') { r = G.sellEggs(); UI.toast(r.msg); }
+    else if (a === 'buygoat') { r = G.buyGoat(); UI.toast(r.msg); }
+    else if (a === 'collectmilk') { r = G.collectMilk(); UI.toast(r.msg); }
+    else if (a === 'sellmilk') { r = G.sellMilk(); UI.toast(r.msg); }
+    else if (a === 'moveranch') { UI.closeModal(); UI.pick = true; UI.toast('اضغط على الأرض التي تريدها للحظيرة (دجاج + ماعز) 📍'); }
     else if (a === 'buyland') { UI.askBuyLand(+b.getAttribute('data-cx'), +b.getAttribute('data-cz')); }
     else if (a === 'savenow') { UI.toast(G.save() ? 'تم الحفظ ✅' : 'تعذر الحفظ'); }
     else if (a === 'resetask') { UI.confirm('بدء لعبة جديدة', 'سيتم حذف كل تقدمك نهائياً. هل أنت متأكد؟', 'نعم، احذف', function () { G.reset(); UI.toast('بدأت لعبة جديدة 🌱'); UI.closeModal(); }); }
@@ -201,6 +212,14 @@
 
   /* ---------- نقرة على العالم ---------- */
   UI.onTap = function (x, z, silentFail) {
+    if (UI.pick) {                                   // وضع اختيار أرض الحظيرة
+      var pc = Grid.chunkOf(x, z); UI.pick = false;
+      if (!pc || !G.isOwned(x, z) || (pc.cx === 0 && pc.cz === 0)) { UI.toast('اختر أرضاً تملكها (غير البيت)'); return; }
+      UI.confirm('📍 أرض الحظيرة', 'سيُحذف ما فيها من حراثة ومحاصيل وتصير نصفين: دجاج وماعز. متأكد؟', 'نعم، انقل', function () {
+        var rr = G.setRanch(pc.cx, pc.cz); UI.toast(rr.msg); UI.closeModal();
+      });
+      return;
+    }
     if (!Grid.chunkOf(x, z)) { if (!silentFail) UI.toast(x <= C.MIN || x >= C.MAX || z <= C.MIN || z >= C.MAX ? 'النهر 💧' : 'شارع 🛣️'); return; }
     if (!G.isOwned(x, z)) { var c = Grid.chunkOf(x, z); UI.askBuyLand(c.cx, c.cz); return; }
     var r = G.apply(G.data.tool, x, z);
@@ -209,6 +228,7 @@
   };
   UI.onBadge = function (b) {
     if (b.kind === 'egg') { var er = G.collectEggs(); UI.toast(er.msg); return; }
+    if (b.kind === 'milk') { var mr = G.collectMilk(); UI.toast(mr.msg); return; }
     var n = G.applyChunk(b.kind, b.cx, b.cz);
     if (b.kind === 'hoe') { UI.toast(n ? 'تم حرث ' + n + ' مربع ⛏️' : 'لا يوجد ما يُحرث'); return; }
     if (b.kind === 'plant') {

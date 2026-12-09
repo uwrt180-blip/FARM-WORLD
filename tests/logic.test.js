@@ -71,6 +71,9 @@ store['farmworld_save_v1'] = JSON.stringify({ coins: 'x', tiles: { '1,1': { t: '
 G.load(T0); ok(G.data.coins === 120 && !G.getTile(12, 1) && G.data.chunks[0] === '0,0', 'sanitized save');
 // الدجاج والبيض
 G.load(T0); G.data.coins = 1000; G.data.coop.last = T0;
+ok(G.buyHen().ok === false, 'hen needs ranch');
+ok(G.setRanch(0, 0).ok === false && G.setRanch(1, 0).ok && G.data.ranch === '1,0', 'set ranch');
+ok(G.apply('hoe', 12, 1, T0).ok === false && G.applyChunk('hoe', 1, 0) === 0, 'ranch chunk not farmable');
 ok(G.buyHen().ok && G.data.coop.hens === 1 && G.data.coins === 1000 - FW.CONFIG.HEN_COST, 'buy hen');
 G.tick(T0 + FW.CONFIG.EGG_SEC * 1000 * 3 + 10);
 ok(G.data.coop.eggs === 3, 'one hen lays 3 eggs in 3 periods: ' + G.data.coop.eggs);
@@ -79,4 +82,9 @@ var c0 = G.data.coins; ok(G.sellEggs().ok && G.data.coins === c0 + 3 * FW.CONFIG
 for (var h = 0; h < 20; h++) G.buyHen();
 ok(G.data.coop.hens === FW.CONFIG.PEN_MAX, 'pen capacity');
 G.tick(T0 + 1e10); ok(G.data.coop.eggs === FW.CONFIG.EGG_CAP, 'egg cap');
+G.data.coins = 5000; G.data.coop.last = T0 + 1e10;
+ok(G.buyGoat().ok && G.data.coop.goats === 1, 'buy goat');
+G.tick(T0 + 1e10 + FW.CONFIG.MILK_SEC * 2000 + 5); ok(G.data.coop.milk === 2, 'milk: ' + G.data.coop.milk);
+ok(G.collectMilk().ok && G.data.milkStock === 2, 'collect milk');
+var c1 = G.data.coins; ok(G.sellMilk().ok && G.data.coins === c1 + 2 * FW.CONFIG.MILK_PRICE, 'sell milk');
 console.log('OK - ' + n + ' assertions passed');

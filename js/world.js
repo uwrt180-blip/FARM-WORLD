@@ -668,13 +668,13 @@
   function drawWalker(w) { drawPerson({ x: w.x, z: w.z, h: w.h, fx: w.fx, front: w.front, walk: w.walk, ph: w.ph, P: w.P, sk: w.sk, hc: w.hc }); }
 
   /* ---------- المزارع الآلي + حظيرة الدجاج ---------- */
-  var PEN = { x0: 8.1, x1: 9.9, z0: 1.0, z1: 4.0 }, hens = [], HOME = { x: 5.1, z: 8.4 };
+  var hens = [], HOME = { x: 5.1, z: 8.4 };
   var FARMER = { kind: 'f', x: HOME.x, z: HOME.z, h: ELEV, s: HOME.x + HOME.z, fx: 1, front: true, walk: false, ph: 0, path: [], task: null, act: 0, idle: 1, tool: null, bad: {},
                  P: { t: 'thobe', cl: ['#b9a98a', '#9d8d6e'], head: 'straw', gh: '#fff' }, sk: '#b98558', hc: '#2a211a', hat: true };
   function blockedTile(x, z) {
     if (x < X0 || x >= X1 || z < X0 || z >= X1) return true;
     if (x >= 2 && x <= 7 && z >= 2 && z <= 6) return true;       // البيت والحوش
-    if (x >= 8 && x <= 9 && z >= 1 && z <= 3) return true;       // الحظيرة
+    if (G.isRanch(x, z)) return true;                            // أرض الحظيرة
     var t = G.data.tiles[x + ',' + z]; if (t && t.t === 'fence') return true;
     if (Grid.chunkOf(x, z) && !G.isOwned(x, z)) return true;
     return false;
@@ -697,6 +697,8 @@
   function farmerThink(now) {
     var d = G.data, fx = Math.floor(F.x), fz = Math.floor(F.z), best = {}, bd = {}, key, x, z, t, c, tot = 0, soil = 0, id, r;
     // البيع والشراء (في المتجر)
+    if (d.milkStock >= 4) { r = G.sellMilk(); if (r.ok) FW.UI && FW.UI.toast('🧑‍🌾 باع الحليب في المتجر: ' + r.msg); }
+    var R = RZ(), GC = R ? { x: R.ox + 10, z: R.oz + 2 } : null, GG = R ? { x: R.ox + 10, z: R.oz + 7 } : null;
     if (d.eggStock >= 6) { r = G.sellEggs(); if (r.ok) FW.UI && FW.UI.toast('🧑‍🌾 باع البيض في المتجر: ' + r.msg); }
     var cs = 0; FW.CROP_ORDER.forEach(function (i) { cs += d.crops[i]; });
     if (cs >= 12) { FW.CROP_ORDER.forEach(function (i) { if (d.crops[i] > 0) G.sell(i); }); FW.UI && FW.UI.toast('🧑‍🌾 باع المحصول في المتجر'); }
@@ -710,11 +712,13 @@
     if (tot > soil) d.chunks.forEach(function (ck) {                // أراضٍ فارغة تنتظر الحراثة
       var p = ck.split(','), cx = +p[0], cz = +p[1], xx, zz;
       for (zz = cz * C.PITCH; zz < cz * C.PITCH + C.CHUNK; zz++) for (xx = cx * C.PITCH; xx < cx * C.PITCH + C.CHUNK; xx++) {
-        if (G.getTile(xx, zz) || G.isHouse(xx, zz) || F.bad[xx + ',' + zz] > now) continue; cons('hoe', xx, zz);
+        if (G.getTile(xx, zz) || G.isHouse(xx, zz) || G.isRanch(xx, zz) || F.bad[xx + ',' + zz] > now) continue; cons('hoe', xx, zz);
       }
     });
-    if (d.coop.eggs >= 3) return { tool: 'eggs', x: 8, z: 4 };
-    if (d.coop.hens < C.PEN_MAX && d.coins >= C.HEN_COST + 60) return { tool: 'buyhen', x: 8, z: 4 };
+    if (GC && d.coop.eggs >= 3) return { tool: 'eggs', x: GC.x, z: GC.z };
+    if (GG && d.coop.milk >= 2) return { tool: 'milk', x: GG.x, z: GG.z };
+    if (GC && d.coop.hens < C.PEN_MAX && d.coins >= C.HEN_COST + 60) return { tool: 'buyhen', x: GC.x, z: GC.z };
+    if (GG && d.coop.goats < C.GOAT_MAX && d.coins >= C.GOAT_COST + 150) return { tool: 'buygoat', x: GG.x, z: GG.z };
     F.cnt = (F.cnt || 0) + 1;
     if (best.hoe && F.cnt % 3 === 0) return best.hoe;      // يوسّع الزراعة تدريجياً
     if (best.harvest) return best.harvest;
@@ -725,7 +729,8 @@
       id = 'wheat'; r = G.buySeed(id, Math.max(1, Math.min(30, Math.floor(d.coins * .25 / CR[id].seed))));
       if (r.ok) { d.seed = id; return null; }
     }
-    if (d.coop.eggs >= 1) return { tool: 'eggs', x: 8, z: 4 };
+    if (GC && d.coop.eggs >= 1) return { tool: 'eggs', x: GC.x, z: GC.z };
+    if (GG && d.coop.milk >= 1) return { tool: 'milk', x: GG.x, z: GG.z };
     return null;
   }
   var F = FARMER;
@@ -760,6 +765,8 @@
       if (F.act <= 0) {
         tg = F.task; ok = false;
         if (tg.tool === 'eggs') { r = G.collectEggs(); ok = r.ok; }
+        else if (tg.tool === 'milk') { r = G.collectMilk(); ok = r.ok; }
+        else if (tg.tool === 'buygoat') { r = G.buyGoat(); ok = r.ok; if (ok) FW.UI && FW.UI.toast('🧑‍🌾 اشترى ماعزاً جديداً 🐐'); }
         else if (tg.tool === 'buyhen') { r = G.buyHen(); ok = r.ok; if (ok) FW.UI && FW.UI.toast('🧑‍🌾 اشترى دجاجة جديدة 🐔'); }
         else {
           pick = d.seed; if (tg.tool === 'plant') { FW.CROP_ORDER.some(function (i) { if (d.seeds[i] > 0) { d.seed = i; return true; } return false; }); }
@@ -771,19 +778,32 @@
     }
     F.h = ELEV; F.s = F.x + F.z; F.sc = 1.5;
   }
-  /* الدجاج */
-  var NEST = [[8.4, 2.35], [8.75, 2.5], [9.1, 2.35], [9.45, 2.5], [8.55, 2.8], [8.95, 2.75], [9.35, 2.85], [9.65, 2.7]];
+  /* ---------- أرض الحظيرة: نصف للدجاج ونصف للماعز ---------- */
+  var goats = [], curRanch = '';
+  function RZ() { var d = G.data, p; if (!d || !d.ranch) return null; p = d.ranch.split(','); return { ox: +p[0] * C.PITCH, oz: +p[1] * C.PITCH }; }
   function stepHens(dt) {
-    var n = G.data ? Math.min(G.data.coop.hens, C.PEN_MAX) : 0, i, h, dx, dz, d;
-    while (hens.length < n) hens.push({ x: 8.4 + Math.random() * 1.2, z: 2.6 + Math.random() * 1.1, tx: 9, tz: 3.2, t: Math.random() * 2, peck: 0, fx: 1, ph: Math.random() * 6, col: hens.length % 3 });
+    var R = RZ(), n = R ? Math.min(G.data.coop.hens, C.PEN_MAX) : 0, m = R ? Math.min(G.data.coop.goats, C.GOAT_MAX) : 0, i, h, dx, dz, d, key = G.data && G.data.ranch || '';
+    if (key !== curRanch) { curRanch = key; hens.length = 0; goats.length = 0; }
+    if (!R) return;
+    while (hens.length < n) hens.push({ x: R.ox + 1 + Math.random() * 8, z: R.oz + 2.5 + Math.random() * 1.9, tx: R.ox + 5, tz: R.oz + 3.4, t: Math.random() * 2, peck: 0, fx: 1, ph: Math.random() * 6, col: hens.length % 3 });
     hens.length = n;
+    while (goats.length < m) goats.push({ x: R.ox + 1.5 + Math.random() * 7, z: R.oz + 7.3 + Math.random() * 1.8, tx: R.ox + 5, tz: R.oz + 8, t: Math.random() * 2, peck: 0, fx: 1, ph: Math.random() * 6, col: goats.length % 4 });
+    goats.length = m;
     for (i = 0; i < n; i++) {
       h = hens[i];
       if (h.peck > 0) { h.peck -= dt; continue; }
       if (h.t > 0) { h.t -= dt; if (h.t <= 0 && Math.random() < .6) h.peck = .8 + Math.random() * 1.2; continue; }
       dx = h.tx - h.x; dz = h.tz - h.z; d = Math.hypot(dx, dz);
-      if (d < .06) { h.t = .6 + Math.random() * 2.5; h.tx = 8.3 + Math.random() * 1.4; h.tz = 2.45 + Math.random() * 1.35; }
-      else { h.x += dx / d * .38 * dt; h.z += dz / d * .38 * dt; h.ph += dt * 10; h.fx = (dx - dz) >= 0 ? 1 : -1; }
+      if (d < .06) { h.t = .6 + Math.random() * 2.5; h.tx = R.ox + .8 + Math.random() * 8.4; h.tz = R.oz + 2.45 + Math.random() * 2; }
+      else { h.x += dx / d * .42 * dt; h.z += dz / d * .42 * dt; h.ph += dt * 10; h.fx = (dx - dz) >= 0 ? 1 : -1; }
+    }
+    for (i = 0; i < m; i++) {
+      h = goats[i];
+      if (h.peck > 0) { h.peck -= dt; continue; }
+      if (h.t > 0) { h.t -= dt; if (h.t <= 0 && Math.random() < .55) h.peck = 1.5 + Math.random() * 2.5; continue; }
+      dx = h.tx - h.x; dz = h.tz - h.z; d = Math.hypot(dx, dz);
+      if (d < .08) { h.t = 1 + Math.random() * 3; h.tx = R.ox + .9 + Math.random() * 8.2; h.tz = R.oz + 6.9 + Math.random() * 2.4; }
+      else { h.x += dx / d * .3 * dt; h.z += dz / d * .3 * dt; h.ph += dt * 6; h.fx = (dx - dz) >= 0 ? 1 : -1; }
     }
   }
   function drawHen(h) {
@@ -791,42 +811,79 @@
     ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.25 * h.fx, 1.25);
     ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, .6, 4.6, 1.5, 0, 0, 7); ctx.fill();
     ln(ctx, [-1, -3.2], [-1 + (moving ? Math.sin(h.ph) * 1.2 : 0), 0], '#e0952f', 1); ln(ctx, [1.2, -3.2], [1.2 - (moving ? Math.sin(h.ph) * 1.2 : 0), 0], '#e0952f', 1);
-    poly(ctx, [[-4, -6 - bob], [-7.4, -9.6 - bob], [-6.2, -5 - bob]], br2);                       // الذيل
+    poly(ctx, [[-4, -6 - bob], [-7.4, -9.6 - bob], [-6.2, -5 - bob]], br2);
     g = ctx.createRadialGradient(-1, -8 - bob, 1, 0, -6 - bob, 5.6); g.addColorStop(0, br); g.addColorStop(1, br2);
     ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, -5.6 - bob, 5, 3.9, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = br2; ctx.beginPath(); ctx.ellipse(-.8, -5.6 - bob, 2.6, 1.7, -.2, 0, 7); ctx.fill();   // الجناح
-    ctx.fillStyle = br; ctx.beginPath(); ctx.ellipse(3.6, -9 - bob + pk, 2.1, 2.2, 0, 0, 7); ctx.fill();   // الرأس
-    ctx.fillStyle = '#d9322a'; ctx.beginPath(); ctx.arc(3.2, -11.2 - bob + pk, 1, 0, 7); ctx.arc(4.1, -11.1 - bob + pk, .8, 0, 7); ctx.fill();   // العرف
-    poly(ctx, [[5.4, -9.4 - bob + pk], [7.2, -8.8 - bob + pk], [5.4, -8.3 - bob + pk]], '#e8a02e');        // المنقار
+    ctx.fillStyle = br2; ctx.beginPath(); ctx.ellipse(-.8, -5.6 - bob, 2.6, 1.7, -.2, 0, 7); ctx.fill();
+    ctx.fillStyle = br; ctx.beginPath(); ctx.ellipse(3.6, -9 - bob + pk, 2.1, 2.2, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#d9322a'; ctx.beginPath(); ctx.arc(3.2, -11.2 - bob + pk, 1, 0, 7); ctx.arc(4.1, -11.1 - bob + pk, .8, 0, 7); ctx.fill();
+    poly(ctx, [[5.4, -9.4 - bob + pk], [7.2, -8.8 - bob + pk], [5.4, -8.3 - bob + pk]], '#e8a02e');
     ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(4.3, -9.4 - bob + pk, .5, 0, 7); ctx.fill();
     ctx.restore();
   }
-  function drawPen() {
-    var H = ELEV, i, k, e, a, b, list = hens.slice().sort(function (p, q) { return (p.x + p.z) - (q.x + q.z); }), cp = G.data.coop, q;
-    // أرضية القش والتراب
-    poly(ctx, [px(PEN.x0, PEN.z0, H), px(PEN.x1, PEN.z0, H), px(PEN.x1, PEN.z1, H), px(PEN.x0, PEN.z1, H)], lg(ctx, px(PEN.x0, PEN.z0, H)[1], px(PEN.x1, PEN.z1, H)[1], '#d4bb82', '#b89a5c'), '#8b7345', 1.2);
-    for (i = 0; i < 70; i++) { a = PEN.x0 + .08 + hash(i, 3) * (PEN.x1 - PEN.x0 - .16); b = PEN.z0 + .08 + hash(i, 9) * (PEN.z1 - PEN.z0 - .16); q = px(a, b, H); ln(ctx, q, [q[0] + 4 * (hash(i, 5) - .5) * 2, q[1] - 1.6], hash(i, 7) > .5 ? '#e8d49a' : '#a98a4e', 1); }
-    function rail(x0, z0, x1, z1) {   // سياج خشبي بين نقطتين
-      var n = Math.max(2, Math.round(Math.hypot(x1 - x0, z1 - z0) / .45)), j, p, p2;
-      [8, 15].forEach(function (h) { ln(ctx, px(x0, z0, H + h), px(x1, z1, H + h), '#9c6f3b', 2.6); ln(ctx, px(x0, z0, H + h + 1), px(x1, z1, H + h + 1), '#d2a768', .9); });
-      for (j = 0; j <= n; j++) { p = px(x0 + (x1 - x0) * j / n, z0 + (z1 - z0) * j / n, H); ln(ctx, p, [p[0], p[1] - 18], '#7d5630', 3); ln(ctx, [p[0] - .5, p[1]], [p[0] - .5, p[1] - 18], '#b88650', 1); }
-    }
-    rail(PEN.x0, PEN.z0, PEN.x1, PEN.z0); rail(PEN.x0, PEN.z0, PEN.x0, PEN.z1);          // السياج الخلفي
-    // بيت الدجاج (كوخ خشبي بسقف أحمر)
-    bx(8.3, 9.6, 1.15, 2.1, 0, 17, '#c8935c', '#b57d45', '#8d5f33', H);
-    poly(ctx, [px(8.72, 2.1, H + 9), px(9.18, 2.1, H + 9), px(9.18, 2.1, H), px(8.72, 2.1, H)], '#3b2a1a');           // الباب
-    poly(ctx, [px(8.95, 2.1, H), px(9.4, 2.55, H + 0), px(9.4, 2.55, H + 0), px(8.95, 2.1, H + 0)], '#6b4a2a');
-    poly(ctx, [px(9.3, 2.1, H + 13), px(9.5, 2.1, H + 13), px(9.5, 2.1, H + 8), px(9.3, 2.1, H + 8)], '#27394b');     // نافذة صغيرة
-    bx(8.2, 9.7, 1.05, 2.2, 17, 21, '#c0402f', '#a8352a', '#80271f', H);                                              // السقف
-    bx(8.45, 9.45, 1.3, 1.95, 21, 24, '#cc4b39', '#b13c2f', '#8a2c22', H);
-    // البيض
-    for (i = 0; i < Math.min(cp.eggs, NEST.length); i++) { q = px(NEST[i][0], NEST[i][1] + .08, H); ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(q[0] + .6, q[1] + 1, 2.6, 1.1, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fbf6e8'; ctx.beginPath(); ctx.ellipse(q[0], q[1] - 1.4, 2.1, 2.7, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(q[0] - .6, q[1] - 2.3, .7, 1, 0, 0, 7); ctx.fill(); }
-    // وعاء الماء والعلف
-    q = px(9.7, 3.55, H); ctx.fillStyle = '#6b6f74'; ctx.beginPath(); ctx.ellipse(q[0], q[1], 5.5, 2.4, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#6fb6dc'; ctx.beginPath(); ctx.ellipse(q[0], q[1] - .4, 4.3, 1.7, 0, 0, 7); ctx.fill();
-    q = px(8.3, 3.7, H); ctx.fillStyle = '#8a6a3a'; ctx.beginPath(); ctx.ellipse(q[0], q[1], 5, 2.2, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#e1c25a'; ctx.beginPath(); ctx.ellipse(q[0], q[1] - .5, 3.8, 1.5, 0, 0, 7); ctx.fill();
-    list.forEach(drawHen);
-    rail(PEN.x1, PEN.z0, PEN.x1, PEN.z1);                                                                         // السياج الأمامي (مع فتحة البوابة)
-    rail(PEN.x0, PEN.z1, 8.5, PEN.z1); rail(9.5, PEN.z1, PEN.x1, PEN.z1);
+  var GCOAT = [['#ece5d6', '#cfc6b2', '#b7a98a'], ['#8d5d37', '#6e4425', '#3b2414'], ['#37312d', '#24201d', '#c9c2b4'], ['#cfa97a', '#a8844f', '#f1e8d8']];
+  function drawGoat(h) {
+    var q = px(h.x, h.z, ELEV), mv = h.peck <= 0 && h.t <= 0, sw = mv ? Math.sin(h.ph) * 1.4 : 0, gr = h.peck > 0, cc = GCOAT[h.col], g, hx = gr ? 8.6 : 7.4, hy = gr ? -4.2 : -12.8 - (mv ? Math.abs(Math.sin(h.ph)) * .5 : 0);
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.4 * h.fx, 1.4);
+    ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(0, .8, 7.8, 2.1, 0, 0, 7); ctx.fill();
+    ctx.lineCap = 'round';
+    ln(ctx, [-3.9, -4.4], [-3.9 - sw, -.3], cc[2], 1.5); ln(ctx, [3.3, -4.4], [3.3 - sw, -.3], cc[2], 1.5);     // الأرجل البعيدة
+    g = ctx.createLinearGradient(0, -11, 0, -3); g.addColorStop(0, cc[0]); g.addColorStop(1, cc[1]);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, -7.2, 6.6, 3.6, 0, 0, 7); ctx.fill();                    // الجسم
+    if (h.col === 0 || h.col === 3) { ctx.fillStyle = cc[2]; ctx.beginPath(); ctx.ellipse(-1.8, -7.6, 2.5, 1.6, .3, 0, 7); ctx.fill(); }
+    if (h.col === 2) { ctx.fillStyle = cc[2]; ctx.beginPath(); ctx.ellipse(1.5, -5.4, 2.3, 1.3, 0, 0, 7); ctx.fill(); }
+    ln(ctx, [-2.6, -4.6], [-2.6 + sw, -.3], cc[1], 1.6); ln(ctx, [4.4, -4.6], [4.4 + sw, -.3], cc[1], 1.6);   // الأرجل القريبة
+    ctx.fillStyle = '#26211d'; [[-2.6 + sw, -.3], [4.4 + sw, -.3], [-3.9 - sw, -.3], [3.3 - sw, -.3]].forEach(function (p) { ctx.fillRect(p[0] - .8, p[1] - .3, 1.6, 1.1); });
+    poly(ctx, [[-6.3, -9], [-8.2, -11.4], [-6.9, -7.4]], cc[1]);                                                  // الذيل
+    ctx.strokeStyle = cc[0]; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(4.8, -8.8); ctx.quadraticCurveTo(hx - 1, hy + 4.5, hx - .6, hy + .6); ctx.stroke();   // الرقبة
+    ctx.fillStyle = cc[0]; ctx.beginPath(); ctx.ellipse(hx, hy, 2.6, 1.8, gr ? .7 : .25, 0, 7); ctx.fill();         // الرأس
+    ctx.fillStyle = cc[2]; ctx.beginPath(); ctx.ellipse(hx + 1.8, hy + .7, 1.2, .9, 0, 0, 7); ctx.fill();           // الفم
+    poly(ctx, [[hx - 1.6, hy + 1.4], [hx - .4, hy + 4], [hx + .2, hy + 1.6]], cc[2]);                             // اللحية
+    poly(ctx, [[hx - 1.6, hy - .6], [hx - 4, hy + .4], [hx - 2, hy + 1.2]], cc[1]);                               // الأذن
+    ctx.strokeStyle = '#d8cfb8'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(hx - .6, hy - 1.3); ctx.quadraticCurveTo(hx - 2.2, hy - 5, hx - 4.8, hy - 4.2); ctx.stroke();   // القرن
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(hx + .6, hy - .4, .45, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  function fenceRun(x0, z0, x1, z1) {   // سياج خشبي بين نقطتين (أعمدة + عارضتان)
+    var H = ELEV, n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / .5)), j, p;
+    [7, 14].forEach(function (h) { ln(ctx, px(x0, z0, H + h), px(x1, z1, H + h), '#94683a', 2.6); ln(ctx, px(x0, z0, H + h + 1), px(x1, z1, H + h + 1), '#d2a768', .9); });
+    for (j = 0; j <= n; j++) { p = px(x0 + (x1 - x0) * j / n, z0 + (z1 - z0) * j / n, H); ln(ctx, p, [p[0], p[1] - 17], '#7d5630', 3); ln(ctx, [p[0] - .6, p[1]], [p[0] - .6, p[1] - 17], '#b88650', 1); }
+  }
+  function eggAt(q) { ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(q[0] + .6, q[1] + 1, 2.6, 1.1, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fbf6e8'; ctx.beginPath(); ctx.ellipse(q[0], q[1] - 1.4, 2.1, 2.7, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(q[0] - .6, q[1] - 2.3, .7, 1, 0, 0, 7); ctx.fill(); }
+  function trough(x, z, w, water) { bx(x, x + w, z, z + .4, 0, 5, water ? '#6fb6dc' : '#e1c25a', '#7a5a30', '#5e4424', ELEV); poly(ctx, [px(x + .06, z + .34, ELEV + 5), px(x + w - .06, z + .34, ELEV + 5), px(x + w - .06, z + .06, ELEV + 5), px(x + .06, z + .06, ELEV + 5)], water ? '#79c3ea' : '#e8cb6a'); }
+  function drawRanch() {
+    var R = RZ(), H = ELEV, ox = R.ox, oz = R.oz, X0 = ox + .35, X1 = ox + 9.65, Z0 = oz + .35, Z1 = oz + 9.65, Zm = oz + 5, cp = G.data.coop, i, a, b, q, list;
+    function floor(za, zb, c0, c1) { poly(ctx, [px(X0, za, H), px(X1, za, H), px(X1, zb, H), px(X0, zb, H)], lg(ctx, px(X0, za, H)[1], px(X1, zb, H)[1], c0, c1), '#7a6540', 1.2); }
+    floor(Z0, Zm - .06, '#d6bd84', '#bb9d5f');            // أرضية الدجاج: قش وتراب
+    floor(Zm + .06, Z1, '#b49a68', '#977d4d');            // أرضية الماعز: تراب جاف
+    for (i = 0; i < 90; i++) { a = X0 + .1 + hash(i + ox, 3) * (X1 - X0 - .2); b = Z0 + .1 + hash(i + oz, 9) * (Zm - Z0 - .3); q = px(a, b, H); ln(ctx, q, [q[0] + 4 * (hash(i, 5) - .5) * 2, q[1] - 1.6], hash(i, 7) > .5 ? '#ecd89c' : '#a98a4e', 1); }
+    for (i = 0; i < 40; i++) { a = X0 + .2 + hash(i, 13 + ox) * (X1 - X0 - .4); b = Zm + .3 + hash(i, 17 + oz) * (Z1 - Zm - .5); q = px(a, b, H); ln(ctx, q, [q[0] - 1.5, q[1] - 3], '#7fa24a', 1.1); ln(ctx, q, [q[0] + 1.5, q[1] - 3.4], '#6e9440', 1.1); }
+    fenceRun(X0, Z0, X1, Z0); fenceRun(X0, Z0, X0, Z1);                                       // السياج الخلفي
+    // ---- نصف الدجاج: كوخ خشبي كبير + أعشاش وأحواض
+    bx(ox + 1, ox + 3.3, oz + .55, oz + 1.75, 0, 18, '#c8935c', '#b57d45', '#8d5f33', H);
+    poly(ctx, [px(ox + 1.7, oz + 1.75, H + 10), px(ox + 2.2, oz + 1.75, H + 10), px(ox + 2.2, oz + 1.75, H), px(ox + 1.7, oz + 1.75, H)], '#3b2a1a');
+    poly(ctx, [px(ox + 2.7, oz + 1.75, H + 14), px(ox + 3, oz + 1.75, H + 14), px(ox + 3, oz + 1.75, H + 8), px(ox + 2.7, oz + 1.75, H + 8)], '#27394b');
+    poly(ctx, [px(ox + 1.7, oz + 1.75, H), px(ox + 2.2, oz + 1.75, H), px(ox + 2.35, oz + 2.15, H), px(ox + 1.55, oz + 2.15, H)], '#7a5530');     // سلّم الدجاج
+    bx(ox + .9, ox + 3.4, oz + .45, oz + 1.9, 18, 22, '#c0402f', '#a8352a', '#80271f', H);
+    bx(ox + 1.2, ox + 3.1, oz + .7, oz + 1.65, 22, 25, '#cc4b39', '#b13c2f', '#8a2c22', H);
+    for (i = 0; i < Math.min(cp.eggs, 8); i++) eggAt(px(ox + [3.7, 4.1, 4.5, 4.9, 3.9, 4.3, 4.7, 5.1][i], oz + [1.3, 1.45, 1.3, 1.45, 1.75, 1.9, 1.75, 1.9][i], H));
+    trough(ox + 6.1, oz + 1.0, 1.7, false); trough(ox + 8, oz + 1.1, .9, true);
+    bx(ox + 5.2, ox + 5.9, oz + .7, oz + 1.2, 0, 6, '#e3c95f', '#c9ae45', '#a58c35', H);       // بالة قش
+    list = hens.slice().sort(function (p, q2) { return (p.x + p.z) - (q2.x + q2.z); }); list.forEach(drawHen);
+    // ---- السياج الفاصل بين النصفين (مع بوابة في الوسط)
+    fenceRun(X0, Zm, ox + 4.2, Zm); fenceRun(ox + 5.5, Zm, X1, Zm);
+    // ---- نصف الماعز: مظلة خشبية بقش وأحواض
+    bx(ox + .9, ox + 4.6, Zm + .5, Zm + .62, 0, 20, '#a9743f', '#9a6736', '#7d5230', H);          // الجدار الخلفي
+    for (i = 0; i < 3; i++) bx(ox + 1.1 + i * 1.05, ox + 1.95 + i * 1.05, Zm + .75, Zm + 1.35, 0, 6 + (i % 2) * 3, '#e3c95f', '#c9ae45', '#a58c35', H);   // بالات القش
+    [ox + .95, ox + 4.55].forEach(function (x) { [Zm + .55, Zm + 1.85].forEach(function (z) { var p = px(x, z, H); ln(ctx, p, [p[0], p[1] - 22], '#6e4a28', 3.2); }); });
+    bx(ox + .75, ox + 4.8, Zm + .4, Zm + 2.0, 22, 25, '#9c5a34', '#85492a', '#693a21', H);       // سقف المظلة
+    trough(ox + 6.3, Zm + .9, 1.9, true); trough(ox + 6.3, Zm + 1.7, 1.9, false);
+    q = px(ox + 8.8, Zm + 1.3, H); ctx.fillStyle = '#6b6f74'; ctx.fillRect(q[0] - 4, q[1] - 9, 8, 9); ctx.fillStyle = '#4a4d51'; ctx.fillRect(q[0] - 4, q[1] - 9, 8, 1.6);   // برميل ماء
+    for (i = 0; i < Math.min(cp.milk, 4); i++) { q = px(ox + 9.1, oz + 7.1 + i * .3, H); ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(q[0], q[1] + .6, 3.4, 1.3, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#c9ced3'; ctx.fillRect(q[0] - 2.6, q[1] - 7, 5.2, 7); ctx.fillStyle = '#9aa0a6'; ctx.fillRect(q[0] - 2.6, q[1] - 7, 5.2, 1.4); ctx.fillStyle = '#e9f1f6'; ctx.fillRect(q[0] - 1.6, q[1] - 8.2, 3.2, 1.4); }   // علب حليب
+    list = goats.slice().sort(function (p, q2) { return (p.x + p.z) - (q2.x + q2.z); }); list.forEach(drawGoat);
+    // ---- السياج الأمامي (بوابتان: واحدة للدجاج وواحدة للماعز)
+    fenceRun(X1, Z0, X1, oz + 2); fenceRun(X1, oz + 3, X1, Zm); fenceRun(X1, Zm, X1, oz + 7); fenceRun(X1, oz + 8, X1, Z1);
+    fenceRun(X0, Z1, X1, Z1);
   }
   function drawActor(c) { if (c.kind === 'w') drawWalker(c); else if (c.kind === 'v') drawVeh(c); else if (c.kind === 'f') drawPerson(c); else drawCar(c); }
 
@@ -954,7 +1011,7 @@
       if (r < .075) { k = hash(z, x); n.push({ k: 'tree', x: x, z: z, v: k < .3 ? 1 : k < .6 ? 0 : k < .78 ? 2 : 3, s: x + z }); }
     }
     n.push({ k: 'house', x: HS.x, z: HS.z, s: hs });
-    n.push({ k: 'pen', x: PEN.x0, z: PEN.z0, s: PEN.x0 + PEN.z0 + 1.6, big: true });
+    var RR = RZ(); if (RR) n.push({ k: 'pen', x: RR.ox, z: RR.oz, s: RR.ox + RR.oz + 10, big: true });
     n.push({ k: 'station', x: -14, z: -20, s: -33, big: true });
     BLD.forEach(function (B) { n.push({ k: 'bld', x: B.x, z: B.z, def: B, s: B.x + B.z + B.w + B.d - .5, big: true }); });
     n.push({ k: 'mill', x: 16, z: -29, s: 16 - 29, big: true });
@@ -980,7 +1037,7 @@
     if (hoeMode) G.data.chunks.forEach(function (ck) {      // مربعات عشبية فارغة تنتظر الحراثة
       var p = ck.split(','), cx = +p[0], cz = +p[1], e = ent(ck, cx, cz), x, z;
       for (z = cz * C.PITCH; z < cz * C.PITCH + C.CHUNK; z++) for (x = cx * C.PITCH; x < cx * C.PITCH + C.CHUNK; x++) {
-        if (G.getTile(x, z) || G.isHouse(x, z)) continue; e.h[0]++; e.h[1] += x; e.h[2] += z;
+        if (G.getTile(x, z) || G.isHouse(x, z) || G.isRanch(x, z)) continue; e.h[0]++; e.h[1] += x; e.h[2] += z;
       }
     });
     Object.keys(per).forEach(function (ck) {
@@ -993,7 +1050,8 @@
         if (e.cx === 0 && e.cz === 0 && bx > HS.x - .8 && bx < HS.x + HS.w + .8 && bz > HS.z - .8 && bz < HS.z + HS.d + .8) { bx = HS.x + HS.w / 2; bz = HS.z + HS.d + 1.4; } // لا تغطي الزر البيت
         out.push({ kind: list[i].kind, icon: list[i].icon, cx: e.cx, cz: e.cz, n: list[i].v[0], x: bx, z: bz, ox: (i - (list.length - 1) / 2) * 48 }); }
     });
-    if (G.data.coop.eggs > 0) out.push({ kind: 'egg', cx: 0, cz: 0, n: G.data.coop.eggs, x: 9, z: 4.4, ox: 0 });
+    var RB = RZ(); if (RB && G.data.coop.eggs > 0) out.push({ kind: 'egg', cx: 0, cz: 0, n: G.data.coop.eggs, x: RB.ox + 9.2, z: RB.oz + 2.5, ox: 0 });
+    if (RB && G.data.coop.milk > 0) out.push({ kind: 'milk', cx: 0, cz: 0, n: G.data.coop.milk, x: RB.ox + 9.2, z: RB.oz + 7.5, ox: 0 });
     badges = out;
   }
   function drawBadges() {
@@ -1006,7 +1064,7 @@
       ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 30, 12, 3.5, 0, 0, 7); ctx.fill();
       poly(ctx, [[-7, 15], [0, 25], [7, 15]], '#d9a93f');
       ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.fillStyle = lg(ctx, -19, 19, '#fffaf0', b.kind === 'water' ? '#cfeaf8' : b.kind === 'plant' ? '#d8f0b8' : b.kind === 'hoe' ? '#e6c9a0' : '#f3e2b0'); ctx.fill(); ctx.strokeStyle = '#d9a93f'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'egg' ? '🥚' : b.kind === 'water' ? '💧' : b.kind === 'plant' ? b.icon : b.kind === 'hoe' ? '⛏️' : '🧺', 0, 1);
+      ctx.font = '21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(b.kind === 'egg' ? '🥚' : b.kind === 'milk' ? '🥛' : b.kind === 'water' ? '💧' : b.kind === 'plant' ? b.icon : b.kind === 'hoe' ? '⛏️' : '🧺', 0, 1);
       ctx.fillStyle = '#3b2a14'; ctx.beginPath(); ctx.arc(14, -14, 8.5, 0, 7); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(b.n > 99 ? '99+' : b.n, 14, -13.5);
       ctx.restore();
@@ -1067,7 +1125,7 @@
     } else if (o.k === 'mill') { drawMill(o);
     } else if (o.k === 'station') { drawStation();
     } else if (o.k === 'mall') { q = px(o.x, o.z, 0); ctx.drawImage(spr.mall, q[0] - 250, q[1] - 200, 520, 470);
-    } else if (o.k === 'pen') { drawPen();
+    } else if (o.k === 'pen') { drawRanch();
     } else if (o.k === 'house') { q = px(o.x, o.z, ELEV); ctx.drawImage(spr.house, q[0] - 150, q[1] - 232, 300, 370); }
     else sign(o);
   }
@@ -1117,7 +1175,7 @@
   };
   World.onGameEvent = function (type, p) {
     if (type === 'tile') { needObjs = true; burst(p.x, p.z); }
-    else if (type === 'pref') needObjs = true;
+    else if (type === 'pref' || type === 'ranch') needObjs = true;
     else if (type === 'inv' && G.data) calcBadges(Date.now());
     else if (type === 'chunks' || type === 'reset') { needCache = true; needObjs = true; }
   };

@@ -30,7 +30,7 @@
       seeds: { wheat: 3, barley: 0, corn: 0 },
       crops: { wheat: 0, barley: 0, corn: 0 },
       chunks: ['0,0', '1,0'], tiles: {},
-      coop: { hens: 0, eggs: 0, acc: 0, last: Date.now() }, eggStock: 0, auto: false,
+      coop: { hens: 0, eggs: 0, acc: 0, goats: 0, milk: 0, acc2: 0, last: Date.now() }, eggStock: 0, milkStock: 0, ranch: null, auto: false,
       tool: 'info', seed: 'wheat', paint: false,
       savedAt: Date.now()
     };
@@ -58,15 +58,30 @@
         d.coop.hens = Math.max(0, Math.min(C.PEN_MAX, Math.floor(s.coop.hens) || 0));
         d.coop.eggs = Math.max(0, Math.min(C.EGG_CAP, Math.floor(s.coop.eggs) || 0));
         d.coop.acc = Math.max(0, +s.coop.acc || 0);
+        d.coop.goats = Math.max(0, Math.min(C.GOAT_MAX, Math.floor(s.coop.goats) || 0));
+        d.coop.milk = Math.max(0, Math.min(C.MILK_CAP, Math.floor(s.coop.milk) || 0));
+        d.coop.acc2 = Math.max(0, +s.coop.acc2 || 0);
         d.coop.last = +s.coop.last || Date.now();
       }
       d.eggStock = Math.max(0, Math.floor(s.eggStock) || 0);
+      d.milkStock = Math.max(0, Math.floor(s.milkStock) || 0);
+      if (typeof s.ranch === 'string' && /^-?\d+,-?\d+$/.test(s.ranch) && s.ranch !== '0,0' && d.chunks.indexOf(s.ranch) >= 0) d.ranch = s.ranch;
       d.auto = !!s.auto;
       if (typeof s.tool === 'string') d.tool = s.tool;
       if (CR[s.seed]) d.seed = s.seed;
       d.paint = !!s.paint;
     }
     Game.data = d;
+    if (!d.ranch && (d.coop.hens > 0 || d.coop.goats > 0) && d.chunks.length >= 3) {   // أرض محروثة فاضية من المحاصيل تصير حظيرة تلقائياً
+      var best = null, bn = 1e9;
+      d.chunks.forEach(function (ck) {
+        if (ck === '0,0') return; var p = ck.split(','), n = 0, x, z, t;
+        for (z = p[1] * C.PITCH; z < p[1] * C.PITCH + C.CHUNK; z++) for (x = p[0] * C.PITCH; x < p[0] * C.PITCH + C.CHUNK; x++) { t = d.tiles[x + ',' + z]; if (t && t.t === 'crop') n += 5; else if (t) n += 1; }
+        if (n < bn) { bn = n; best = ck; }
+      });
+      if (best) d.ranch = best;
+    }
+    if (d.ranch) Game.clearChunk(d.ranch);
     Game.tick(now || Date.now()); // تقدم النمو أثناء غياب اللاعب
     Game.dirty = false;
     return d;
@@ -80,6 +95,18 @@
     return ok;
   };
 
+  Game.clearChunk = function (ck) {
+    var p = ck.split(','), x, z, t = Game.data.tiles;
+    for (z = p[1] * C.PITCH; z < p[1] * C.PITCH + C.CHUNK; z++) for (x = p[0] * C.PITCH; x < p[0] * C.PITCH + C.CHUNK; x++) delete t[x + ',' + z];
+  };
+  Game.isRanch = function (x, z) { var c = Grid.chunkOf(x, z); return !!c && Game.data.ranch === Grid.ckey(c.cx, c.cz); };
+  Game.setRanch = function (cx, cz) {
+    var k = Grid.ckey(cx, cz);
+    if (k === '0,0') return fail('هذا بيت المزارع 🏠');
+    if (Game.data.chunks.indexOf(k) < 0) return fail('هذه الأرض ليست ملكك');
+    Game.clearChunk(k); Game.data.ranch = k; Game.emit('ranch'); Game.emit('inv');
+    return { ok: true, msg: 'تم نقل الحظيرة 🐔🐐' };
+  };
   Game.reset = function () { FW.Save.clear(); Game.data = Game.newData(); Game.emit('reset'); };
 
   /* ---------- استعلامات ---------- */
@@ -126,6 +153,11 @@
       if (n > 0) { cp.acc -= n * per; cp.eggs = Math.min(C.EGG_CAP, cp.eggs + n); Game.dirty = true; }
       if (cp.eggs >= C.EGG_CAP) cp.acc = 0;
     }
+    if (dt > 0 && cp.goats > 0) {
+      cp.acc2 += dt * cp.goats; n = Math.floor(cp.acc2 / (C.MILK_SEC * 1000));
+      if (n > 0) { cp.acc2 -= n * C.MILK_SEC * 1000; cp.milk = Math.min(C.MILK_CAP, cp.milk + n); Game.dirty = true; }
+      if (cp.milk >= C.MILK_CAP) cp.acc2 = 0;
+    }
     cp.last = now;
   };
 
@@ -139,6 +171,7 @@
     if (!Grid.inBounds(x, z) || Grid.chunkOf(x, z) === null) return fail('هذه قناة ماء 💧');
     if (!Game.isOwned(x, z)) return fail('هذه الأرض ليست ملكك');
     if (Game.isHouse(x, z)) return fail('هذا بيت المزارع 🏠');
+    if (Game.isRanch(x, z)) return fail('هذه أرض الحظيرة 🐔🐐');
     var k = Grid.key(x, z), t = d.tiles[k] || null;
 
     switch (tool) {
@@ -202,7 +235,7 @@
     var now = Date.now(), n = 0, x, z, t, r, want = tool === 'plant' ? 'soil' : 'crop';
     for (z = cz * C.PITCH; z < cz * C.PITCH + C.CHUNK; z++) for (x = cx * C.PITCH; x < cx * C.PITCH + C.CHUNK; x++) {
       t = Game.getTile(x, z);
-      if (tool === 'hoe') { if (t || Game.isHouse(x, z)) continue; }   // حراثة كل الأرض الفارغة دفعة واحدة
+      if (tool === 'hoe') { if (t || Game.isHouse(x, z) || Game.isRanch(x, z)) continue; }   // حراثة كل الأرض الفارغة دفعة واحدة
       else {
         if (!t || t.t !== want) continue;
         if (want === 'crop') {
@@ -240,10 +273,31 @@
   /* ---------- الدجاج والبيض ---------- */
   Game.buyHen = function () {
     var d = Game.data, cp = d.coop;
+    if (!d.ranch) return fail('خصّص أرضاً للحظيرة أولاً');
     if (cp.hens >= C.PEN_MAX) return fail('الحظيرة ممتلئة');
     if (d.coins < C.HEN_COST) return fail('تحتاج ' + C.HEN_COST + ' 🪙');
     d.coins -= C.HEN_COST; cp.hens++; Game.emit('inv');
     return { ok: true, msg: 'اشتريت دجاجة 🐔' };
+  };
+  Game.buyGoat = function () {
+    var d = Game.data, cp = d.coop;
+    if (!d.ranch) return fail('خصّص أرضاً للحظيرة أولاً');
+    if (cp.goats >= C.GOAT_MAX) return fail('حظيرة الماعز ممتلئة');
+    if (d.coins < C.GOAT_COST) return fail('تحتاج ' + C.GOAT_COST + ' 🪙');
+    d.coins -= C.GOAT_COST; cp.goats++; Game.emit('inv');
+    return { ok: true, msg: 'اشتريت ماعزاً 🐐' };
+  };
+  Game.collectMilk = function () {
+    var d = Game.data, n = d.coop.milk;
+    if (n <= 0) return fail('لا يوجد حليب');
+    d.milkStock += n; d.coop.milk = 0; Game.emit('inv');
+    return { ok: true, n: n, msg: 'جمعت ' + n + ' 🥛' };
+  };
+  Game.sellMilk = function () {
+    var d = Game.data, n = d.milkStock;
+    if (n <= 0) return fail('لا يوجد حليب للبيع');
+    d.coins += n * C.MILK_PRICE; d.milkStock = 0; Game.emit('inv');
+    return { ok: true, n: n, msg: 'بعت ' + n + ' 🥛 بـ ' + (n * C.MILK_PRICE) + ' 🪙' };
   };
   Game.collectEggs = function () {
     var d = Game.data, n = d.coop.eggs;

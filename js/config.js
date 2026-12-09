@@ -2,7 +2,7 @@
 (function () {
   var FW = window.FW = window.FW || {};
   FW.CONFIG = {
-    VERSION: 1, BUILD: 'v7',
+    VERSION: 1, BUILD: 'v8',
     SAVE_KEY: 'farmworld_save_v1',
     CHUNK: 10,          // أبعاد الأرض الواحدة 10×10
     PITCH: 11,          // 10 مربعات + قناة ماء واحدة
@@ -16,7 +16,8 @@
     EGG_CAP: 60,        // أقصى بيض يتجمع في الحظيرة
     EGG_PRICE: 6,       // سعر البيضة في المتجر
     HEN_COST: 60,       // سعر الدجاجة
-    PEN_MAX: 8,         // سعة الحظيرة
+    PEN_MAX: 10,        // سعة حظيرة الدجاج
+    GOAT_COST: 150, GOAT_MAX: 6, MILK_SEC: 70, MILK_CAP: 40, MILK_PRICE: 14,   // الماعز والحليب
     HOUSE: { x: 3, z: 3, w: 4, d: 4 }   // بيت المزارع الكبير مع الحوش
   };
   // time: زمن النمو بالثواني (مع الري) | seed: سعر البذرة | price: سعر بيع الوحدة
