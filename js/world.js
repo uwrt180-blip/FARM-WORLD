@@ -696,7 +696,7 @@
   ];
   function rLen(R) { var j, n = R.p.length, a, b; R.cum = [0]; R.len = 0; for (j = 1; j < n; j++) { R.len += Math.abs(R.p[j][0] - R.p[j - 1][0]) + Math.abs(R.p[j][1] - R.p[j - 1][1]); R.cum.push(R.len); } if (R.loop) R.len += Math.abs(R.p[0][0] - R.p[n - 1][0]) + Math.abs(R.p[0][1] - R.p[n - 1][1]); }
   function initWalkers() {
-    var r = rng(55), defs = [[0, 3], [1, 3], [2, 4], [3, 3]], i = 0, k, R, w, P;
+    var r = rng(55), defs = [[0, 4], [1, 3]], i = 0, k, R, w, P;
     WR.forEach(rLen); walkers = [];
     defs.forEach(function (d) {
       for (k = 0; k < d[1]; k++) {
