@@ -1769,7 +1769,7 @@
       default: return drawPkBooth(it);
     }
   }
-  function routePos(R, s) {   // ذهاب وإياب على المسار
+  function pkRoutePos(R, s) {   // ذهاب وإياب على المسار (مسارات الملاهي)
     var L = R.len, m = ((s % (2 * L)) + 2 * L) % (2 * L), dir = m < L ? 1 : -1, u = m < L ? m : 2 * L - m, j = 1, a, b, f;
     while (j < R.length - 1 && R.cum[j] < u) j++;
     a = R[j - 1]; b = R[j]; f = (u - R.cum[j - 1]) / ((R.cum[j] - R.cum[j - 1]) || 1);
@@ -1779,7 +1779,7 @@
     var out = [], P = G.data && G.data.park; if (!P || !PK.lv('gate')) return out;
     var st = PK.stats(), n = Math.min(18, Math.ceil(st.vis / 3)), i, R, p, lane, sx;
     for (i = 0; i < n; i++) {
-      R = PKROUTES[i % PKROUTES.length]; p = routePos(R, time * (.38 + (i % 3) * .08) + i * 3.7); lane = ((i % 3) - 1) * .3;
+      R = PKROUTES[i % PKROUTES.length]; p = pkRoutePos(R, time * (.38 + (i % 3) * .08) + i * 3.7); lane = ((i % 3) - 1) * .3;
       p.x += Math.abs(p.dx) < Math.abs(p.dz) ? lane : 0; p.z += Math.abs(p.dx) >= Math.abs(p.dz) ? lane : 0; sx = p.dx - p.dz;
       out.push({ kind: 'f', x: p.x, z: p.z, h: 0, s: p.x + p.z, fx: sx >= 0 ? 1 : -1, front: true, walk: true, ph: time * 5 + i, P: PEOPLE[(i * 5 + 2) % PEOPLE.length], sk: SKIN[i % 5], hc: HAIR[(i + 2) % 5] });
     }

@@ -19,9 +19,9 @@
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
 
-    (function loop() { FW.World.render(); requestAnimationFrame(loop); })();
+    (function loop() { try { FW.World.render(); } catch (e) { console.error('render error', e); } requestAnimationFrame(loop); })();   // أي خطأ في الرسم لا يوقف اللعبة
     boot.classList.add('gone');
-    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js?v=15').catch(function () {});
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js?v=16').catch(function () {});
   }
   window.addEventListener('load', boot);
 })();
