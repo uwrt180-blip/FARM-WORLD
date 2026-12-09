@@ -8,6 +8,7 @@
   var cv, ctx, dpr = 1, VW = 1, VH = 1, cam = { x: 5, z: 5 }, zoom = .6, cursor = null;
   var cache = null, objs = [], needObjs = true, needCache = true, parts = [], spr = {}, ripples = [], clouds = [], time = 0, last = 0;
   var World = FW.World = {};
+  var TRK0 = -18.5, TRK1 = 28.5, TL = TRK1 - TRK0, MALL = { x: -31, z: -30, w: 8, d: 7 };   // سكة القطار خلف النهر + مكان المول
 
   function rng(s) { return function () { s |= 0; s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function hash(x, z) { var h = Math.imul(x * 374761393 + z * 668265263 | 0, 1274126177); h ^= h >>> 13; return (Math.imul(h, 1103515245) >>> 0) / 4294967296; }
@@ -278,6 +279,111 @@
     });
   }
 
+
+  /* ---------- ممر حجري أمام بوابة البيت ---------- */
+  function pathTile() {
+    var r = rng(808);
+    return mk(SW, SH, function (g) {
+      diamond(g, .8); g.clip();
+      g.fillStyle = lg(g, OY, OY + TH, '#dccfae', '#bfb08b'); g.fillRect(0, 0, SW, SH);
+      var k, a;
+      for (k = 0; k < 7; k++) { a = tp(.1 + r() * .8, .1 + r() * .8); g.fillStyle = r() > .5 ? 'rgba(255,255,255,.28)' : 'rgba(80,60,30,.25)'; g.beginPath(); g.ellipse(a[0], a[1], 5 + r() * 3, 2.5, 0, 0, 7); g.fill(); }
+      g.strokeStyle = 'rgba(90,70,40,.35)'; g.lineWidth = 1; diamond(g, 0); g.stroke();
+    });
+  }
+
+  /* ---------- المول الكبير ---------- */
+  function mallSprite() {
+    var w = MALL.w, d = MALL.d, Hh = 96;
+    return mk(520, 470, function (g) {
+      var Ox = 250, Oy = 200, k;
+      function p(x, z, h) { return [Ox + (x - z) * HW, Oy + (x + z) * HH - (h || 0)]; }
+      function pl(plane, a, h) { return plane === 'z' ? p(a, d, h) : p(w, a, h); }
+      function glass(plane, a0, a1, h0, h1) {
+        poly(g, [pl(plane, a0, h1), pl(plane, a1, h1), pl(plane, a1, h0), pl(plane, a0, h0)], lg(g, pl(plane, a0, h1)[1], pl(plane, a0, h0)[1] + 6, '#bfe6f5', '#4f8fb5'), '#4a3a28', 1.2);
+        ln(g, pl(plane, (a0 + a1) / 2, h1), pl(plane, (a0 + a1) / 2, h0), '#4a3a28', 1);
+      }
+      poly(g, [p(0, d, 0), p(w, d, 0), p(w, 0, 0), p(w + .7, 0, 0), p(w + .7, d + .7, 0), p(0, d + .7, 0)], 'rgba(0,0,0,.16)');
+      poly(g, [p(0, d, Hh), p(w, d, Hh), p(w, d, 0), p(0, d, 0)], lg(g, p(0, d, Hh)[1], p(0, d, 0)[1], '#f4e6c6', '#dcc698'), 'rgba(0,0,0,.25)', 1);
+      poly(g, [p(w, d, Hh), p(w, 0, Hh), p(w, 0, 0), p(w, d, 0)], lg(g, p(w, d, Hh)[1], p(w, 0, 0)[1], '#dcc79b', '#b79f72'), 'rgba(0,0,0,.28)', 1);
+      poly(g, [p(0, 0, Hh), p(w, 0, Hh), p(w, d, Hh), p(0, d, Hh)], '#cfcabc', 'rgba(0,0,0,.25)', 1);
+      [['z', w, '#b3412d'], ['x', d, '#8c2f20']].forEach(function (f) {
+        poly(g, [pl(f[0], 0, 52), pl(f[0], f[1], 52), pl(f[0], f[1], 45), pl(f[0], 0, 45)], f[2]);
+        for (k = .5; k < f[1] - .6; k += 1.2) { glass(f[0], k, k + .9, 8, 38); glass(f[0], k, k + .9, 58, 86); }
+      });
+      // المدخل الرئيسي + المظلة
+      poly(g, [pl('z', w / 2 - .85, 42), pl('z', w / 2 + .85, 42), pl('z', w / 2 + .85, 0), pl('z', w / 2 - .85, 0)], '#33475a');
+      glass('z', w / 2 - .75, w / 2 - .05, 2, 38); glass('z', w / 2 + .05, w / 2 + .75, 2, 38);
+      poly(g, [p(w / 2 - 1.1, d, 46), p(w / 2 + 1.1, d, 46), p(w / 2 + 1.1, d + .6, 36), p(w / 2 - 1.1, d + .6, 36)], '#d24a35', 'rgba(0,0,0,.3)', 1);
+      for (k = 0; k < 6; k++) ln(g, p(w / 2 - 1.1 + k * .44, d, 46), p(w / 2 - 1.1 + k * .44, d + .6, 36), 'rgba(255,255,255,.75)', 2);
+      // حافة السطح
+      poly(g, [p(0, d, Hh + 7), p(w, d, Hh + 7), p(w, d, Hh), p(0, d, Hh)], '#ece6d4', 'rgba(0,0,0,.2)', 1);
+      poly(g, [p(w, d, Hh + 7), p(w, 0, Hh + 7), p(w, 0, Hh), p(w, d, Hh)], '#cdc6b0', 'rgba(0,0,0,.2)', 1);
+      // لوحة السطح (الواجهة اليسرى)
+      [2, w - 2].forEach(function (x) { ln(g, p(x, d - .5, Hh), p(x, d - .5, Hh + 14), '#6b5a44', 3); });
+      poly(g, [p(1.5, d - .5, Hh + 46), p(w - 1.5, d - .5, Hh + 46), p(w - 1.5, d - .5, Hh + 14), p(1.5, d - .5, Hh + 14)], '#1f5d3a', '#e9d28a', 2);
+      var a = p(1.5, d - .5, Hh + 46);
+      g.save(); g.translate(a[0], a[1]); g.transform(1, .5, 0, 1, 0, 0); g.fillStyle = '#ffe9a0'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('سوق المزرعة', (w - 3) * HW / 2, 16); g.restore();
+      // لوحة الواجهة اليمنى
+      poly(g, [p(w - .5, d - 1.5, Hh + 46), p(w - .5, 1.5, Hh + 46), p(w - .5, 1.5, Hh + 14), p(w - .5, d - 1.5, Hh + 14)], '#7a2a1c', '#e9d28a', 2);
+      a = p(w - .5, d - 1.5, Hh + 46);
+      g.save(); g.translate(a[0], a[1]); g.transform(1, -.5, 0, 1, 0, 0); g.fillStyle = '#ffe9a0'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('متجر', (d - 3) * HW / 2, 16); g.restore();
+    });
+  }
+
+  /* ---------- السكة والقطار ---------- */
+  function trainPos(u) {
+    var L4 = 4 * TL, side, t;
+    u = ((u % L4) + L4) % L4; side = Math.floor(u / TL); t = u - side * TL;
+    if (side === 0) return { x: TRK0 + t, z: TRK0, ax: 'x', dir: 1 };
+    if (side === 1) return { x: TRK1, z: TRK0 + t, ax: 'z', dir: 1 };
+    if (side === 2) return { x: TRK1 - t, z: TRK1, ax: 'x', dir: -1 };
+    return { x: TRK0, z: TRK1 - t, ax: 'z', dir: -1 };
+  }
+  function trainCars() {
+    var u = time * 2.2, out = [], i, c;
+    for (i = 0; i < 6; i++) { c = trainPos(u - i * 1.8); c.i = i; c.s = c.x + c.z; out.push(c); }
+    return out.sort(function (a, b) { return a.s - b.s; });
+  }
+  function drawCar(c) {
+    var loco = !c.i, L = loco ? .9 : .78, Wd = .36, h = 30, b = 4,
+        x0 = c.ax === 'x' ? c.x - L : c.x - Wd, x1 = c.ax === 'x' ? c.x + L : c.x + Wd,
+        z0 = c.ax === 'z' ? c.z - L : c.z - Wd, z1 = c.ax === 'z' ? c.z + L : c.z + Wd,
+        col = loco ? ['#c0392b', '#8e2a20', '#d9503f'] : ['#e9e4d2', '#b9b39c', '#2f6ea5'], q, k;
+    poly(ctx, [px(x0 + .12, z1 + .12, 0), px(x1 + .12, z1 + .12, 0), px(x1 + .12, z0 + .12, 0), px(x0 + .12, z0 + .12, 0)], 'rgba(0,0,0,.2)');
+    poly(ctx, [px(x0, z1, h), px(x1, z1, h), px(x1, z1, b), px(x0, z1, b)], col[0], 'rgba(0,0,0,.3)', 1);
+    poly(ctx, [px(x1, z1, h), px(x1, z0, h), px(x1, z0, b), px(x1, z1, b)], col[1], 'rgba(0,0,0,.3)', 1);
+    poly(ctx, [px(x0, z0, h), px(x1, z0, h), px(x1, z1, h), px(x0, z1, h)], col[2], 'rgba(0,0,0,.25)', 1);
+    ctx.save(); ctx.setLineDash([6, 4]);
+    ln(ctx, px(x0 + .12, z1, 21), px(x1 - .12, z1, 21), '#bfe4f5', 6); ln(ctx, px(x1, z1 - .1, 21), px(x1, z0 + .1, 21), '#9cc6dc', 6);
+    ctx.restore();
+    ln(ctx, px(x0 + .1, z1, 2), px(x1 - .1, z1, 2), '#2b2b2b', 4); ln(ctx, px(x1, z1 - .1, 2), px(x1, z0 + .1, 2), '#2b2b2b', 4);
+    if (loco) {
+      q = px(c.x + (c.ax === 'x' ? c.dir * .5 : 0), c.z + (c.ax === 'z' ? c.dir * .5 : 0), h);
+      ctx.fillStyle = '#2b2b2b'; ctx.fillRect(q[0] - 3, q[1] - 12, 6, 12); ctx.fillRect(q[0] - 5, q[1] - 14, 10, 3);
+      for (k = 0; k < 3; k++) { ctx.globalAlpha = .5 - k * .14; ctx.fillStyle = '#f2f2f2'; ctx.beginPath(); ctx.arc(q[0] + k * 6 + Math.sin(time * 2 + k) * 2, q[1] - 20 - k * 10 - (time * 10 % 6), 4 + k * 2, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
+  }
+  function drawBankStuff() {
+    var mx = MALL.x - 1, mz = MALL.z - 1, ex = MALL.x + MALL.w + 3, ez = MALL.z + MALL.d + 3, a = TRK0, b = TRK1, t, q, e;
+    poly(ctx, [px(mx, mz, 0), px(ex, mz, 0), px(ex, ez, 0), px(mx, ez, 0)], lg(ctx, px(mx, mz, 0)[1], px(ex, ez, 0)[1], '#909296', '#76787c'), '#b8b4a6', 3);
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (t = MALL.x + 1; t < MALL.x + MALL.w - .5; t += 1.4) { q = px(t, MALL.z + MALL.d + .9, 0); e = px(t, MALL.z + MALL.d + 2.7, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]); }
+    for (t = MALL.z + 1; t < MALL.z + MALL.d - .5; t += 1.4) { q = px(MALL.x + MALL.w + .9, t, 0); e = px(MALL.x + MALL.w + 2.7, t, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]); }
+    ctx.stroke();
+    poly(ctx, sq(a, b), null, '#a79f8a', 24);
+    ctx.strokeStyle = '#5a4630'; ctx.lineWidth = 3; ctx.beginPath();
+    for (t = a; t <= b; t += .55) {
+      q = px(t, a - .32, 0); e = px(t, a + .32, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]);
+      q = px(t, b - .32, 0); e = px(t, b + .32, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]);
+      q = px(a - .32, t, 0); e = px(a + .32, t, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]);
+      q = px(b - .32, t, 0); e = px(b + .32, t, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]);
+    }
+    ctx.stroke();
+    poly(ctx, sq(a - .2, b + .2), null, '#4b4f55', 2.2); poly(ctx, sq(a + .2, b - .2), null, '#4b4f55', 2.2);
+  }
+
   /* ---------- الكاش الثابت: الأرض والمنحدرات ---------- */
   function face(g, a, len, slope, pal, seed) {
     var r = rng(seed * 7 + 3), i, x;
@@ -294,6 +400,7 @@
   function chunk(g, cx, cz, own) {
     var x0 = cx * 11, z0 = cz * 11, x1 = x0 + 10, z1 = z0 + 10, x, z, q, L = px(x0, z1, ELEV), B = px(x1, z1, ELEV), R = px(x1, z0, ELEV), T = px(x0, z0, ELEV);
     for (z = z0; z < z1; z++) for (x = x0; x < x1; x++) { q = px(x, z, ELEV); g.drawImage(spr['g' + Math.floor(hash(x, z) * 8)], q[0] - OX, q[1] - OY, SW, SH); }
+    if (cx === 0 && cz === 0) for (z = 7; z <= 9; z++) for (x = 4; x <= 5; x++) { q = px(x, z, ELEV); g.drawImage(spr.path, q[0] - OX, q[1] - OY, SW, SH); }
     if (!own) {
       poly(g, [T, R, B, L], 'rgba(22,34,18,.36)');
     } else poly(g, [T, R, B, L], null, 'rgba(255,250,210,.22)', 1.5);
@@ -328,6 +435,7 @@
       if (r < .075) { k = hash(z, x); n.push({ k: 'tree', x: x, z: z, v: k < .3 ? 1 : k < .6 ? 0 : k < .78 ? 2 : 3, s: x + z }); }
     }
     n.push({ k: 'house', x: HS.x, z: HS.z, s: hs });
+    n.push({ k: 'mall', x: MALL.x, z: MALL.z, s: MALL.x + MALL.z + MALL.w + MALL.d - .5 });
     for (z = -1; z <= 1; z++) for (x = -1; x <= 1; x++) {
       if (d.chunks.indexOf(Grid.ckey(x, z)) >= 0) continue;
       c = G.canBuyChunk(x, z); n.push({ k: 'sign', x: x * 11 + 5, z: z * 11 + 5, buy: !!c.adjacent, price: G.landPrice(), s: x * 11 + z * 11 + 10 });
@@ -431,6 +539,7 @@
     } else if (o.k === 'tree') {
       q = px(o.x + .5, o.z + .5, ELEV); k = Math.sin(time * 1.1 + o.x * .9 + o.z) * .018;
       ctx.save(); ctx.translate(q[0], q[1]); ctx.transform(1, 0, k, 1, 0, 0); var sc = o.sc || 1; ctx.drawImage(spr['t' + o.v], -55 * sc, -122 * sc, 110 * sc, 140 * sc); ctx.restore();
+    } else if (o.k === 'mall') { q = px(o.x, o.z, 0); ctx.drawImage(spr.mall, q[0] - 250, q[1] - 200, 520, 470);
     } else if (o.k === 'house') { q = px(o.x, o.z, ELEV); ctx.drawImage(spr.house, q[0] - 150, q[1] - 232, 300, 370); }
     else sign(o);
   }
@@ -452,11 +561,13 @@
     for (i = 0; i < 3; i++) { spr['s' + i] = soil(i, false); spr['w' + i] = soil(i, true); }
     FW.CROP_ORDER.forEach(function (id) { for (var s = 0; s < 5; s++) for (var v = 0; v < 2; v++) spr['c' + id + s + v] = crop(id, s, v); });
     for (i = 0; i < 4; i++) spr['t' + i] = tree(i);
-    spr.house = houseSprite();
+    spr.house = houseSprite(); spr.path = pathTile(); spr.mall = mallSprite();
     for (i = 0; i < 3; i++) spr['r' + i] = road(i);
     while (c < 140) { x = RV0 + r() * (RV1 - RV0); z = RV0 + r() * (RV1 - RV0); if (x < LD0 - 1 || x > LD1 + 1 || z < LD0 - 1 || z > LD1 + 1) { var q = px(x, z, 0); ripples.push({ x: q[0], y: q[1], p: r() * 6.28, l: 8 + r() * 14 }); c++; } }
     for (z = -46; z <= 56; z++) for (x = -46; x <= 56; x++) {
       if (x >= RV0 - 1 && x <= RV1 && z >= RV0 - 1 && z <= RV1) continue;
+      if (x >= -22 && x <= 30 && z >= -22 && z <= 30) continue;   // منطقة السكة
+      if (x >= MALL.x - 3 && x < MALL.x + MALL.w + 4 && z >= MALL.z - 3 && z < MALL.z + MALL.d + 4) continue;   // منطقة المول
       if (hash(x + 500, z + 500) < .05) { var kk = hash(z, x * 3); bankTrees.push({ k: 'tree', x: x, z: z, v: kk < .35 ? 1 : kk < .88 ? 0 : 2, sc: 1.5 + hash(x, z * 7) * .6, s: x + z }); }
     }
     for (i = 0; i < 4; i++) clouds.push({ x: RV0 + r() * 50, z: RV0 + r() * 50, s: .6 + r() * .6 });
@@ -501,14 +612,18 @@
     k = zoom * dpr; cs = px(cam.x, cam.z, ELEV);
     ctx.setTransform(k, 0, 0, k, VW * dpr / 2 - cs[0] * k, VH * dpr / 2 - cs[1] * k);
     W2 = VW / 2 / zoom; H2 = VH / 2 / zoom; L = cs[0] - W2 - 90; Rr = cs[0] + W2 + 90; Tp = cs[1] - H2 - 300; Bt = cs[1] + H2 + 60;
-    drawWater();
+    drawWater(); drawBankStuff();
     ctx.drawImage(cache, -COX, -COY, CW, CH);
 
+    var cars = trainCars(), j = 0;
     for (i = 0; i < objs.length; i++) {
-      o = objs[i]; q = px(o.x, o.z, 0);
-      if (q[0] < L || q[0] > Rr || q[1] < Tp || q[1] > Bt + 60) continue;
+      o = objs[i];
+      while (j < cars.length && cars[j].s <= o.s) drawCar(cars[j++]);
+      q = px(o.x, o.z, 0);
+      if (o.k !== 'mall' && (q[0] < L || q[0] > Rr || q[1] < Tp || q[1] > Bt + 60)) continue;
       drawObj(o, now);
     }
+    while (j < cars.length) drawCar(cars[j++]);
     if (cursor && Grid.inBounds(cursor.x, cursor.z)) {
       q = px(cursor.x, cursor.z, ELEV); poly(ctx, [[q[0], q[1]], [q[0] + HW, q[1] + HH], [q[0], q[1] + TH], [q[0] - HW, q[1] + HH]], 'rgba(255,255,255,' + (.14 + .08 * Math.sin(time * 4)) + ')', 'rgba(255,255,255,.9)', 2);
     }

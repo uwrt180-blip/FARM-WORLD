@@ -2,7 +2,7 @@
 (function () {
   var FW = window.FW = window.FW || {};
   FW.CONFIG = {
-    VERSION: 1, BUILD: 'v5',
+    VERSION: 1, BUILD: 'v6',
     SAVE_KEY: 'farmworld_save_v1',
     CHUNK: 10,          // أبعاد الأرض الواحدة 10×10
     PITCH: 11,          // 10 مربعات + قناة ماء واحدة

@@ -29,7 +29,7 @@
       v: C.VERSION, coins: C.START_COINS,
       seeds: { wheat: 3, barley: 0, corn: 0 },
       crops: { wheat: 0, barley: 0, corn: 0 },
-      chunks: ['0,0'], tiles: {},
+      chunks: ['0,0', '1,0'], tiles: {},
       tool: 'info', seed: 'wheat', paint: false,
       savedAt: Date.now()
     };
@@ -49,7 +49,7 @@
         Object.keys(s.tiles).forEach(function (k) {
           var t = s.tiles[k], p = k.split(',');
           if (!t || p.length !== 2) return;
-          if (Game.isHouse(+p[0], +p[1])) return; // البيت صار أكبر: نتجاهل أي مربعات قديمة تحته
+          if (Game.isHouse(+p[0], +p[1])) return; // أرض البيت للبيت فقط: نتجاهل أي زرع قديم فيها
           if (t.t === 'soil' || t.t === 'fence' || (t.t === 'crop' && CR[t.c])) d.tiles[k] = t;
         });
       }
@@ -74,7 +74,7 @@
   Game.reset = function () { FW.Save.clear(); Game.data = Game.newData(); Game.emit('reset'); };
 
   /* ---------- استعلامات ---------- */
-  Game.isHouse = function (x, z) { return x >= H.x && x < H.x + H.w && z >= H.z && z < H.z + H.d; };
+  Game.isHouse = function (x, z) { var c = Grid.chunkOf(x, z); return !!c && c.cx === 0 && c.cz === 0; }; // أرض البيت كلها للبيت فقط: لا حراثة ولا زرع ولا سياج
   Game.isOwned = function (x, z) {
     var c = Grid.chunkOf(x, z);
     return !!c && Game.data.chunks.indexOf(Grid.ckey(c.cx, c.cz)) >= 0;
