@@ -1730,6 +1730,71 @@
     }
   }
 
+
+  /* ---------- جبال عالية حول نهاية العالم (بمكان لون السماء) ---------- */
+  var MLAY = [
+    { d: 86, H: 1700, c: ['#d3e0ea', '#9bb3c8'], r: ['#e6eef5', '#b7c9d9'], snow: .5, tr: 0 },
+    { d: 62, H: 1300, c: ['#b4cbd2', '#7fa2b0'], r: ['#d6e2e8', '#9db8c4'], snow: .55, tr: 0 },
+    { d: 42, H: 960, c: ['#93bba0', '#5f8b78'], r: ['#b9c6b6', '#8a9a8b'], snow: .65, tr: 0 },
+    { d: 24, H: 620, c: ['#6aa656', '#3c6f33'], r: ['#a9a58a', '#7d7a64'], snow: 0, tr: 1 },
+    { d: 3, H: 340, c: ['#5c9a45', '#2f6628'], r: ['#9c9880', '#716e5a'], snow: 0, tr: 2 }
+  ], MT = null;
+  function mEdge(e, d, s) { return e ? px(s, BK0 - d, 0) : px(BK0 - d, s, 0); }
+  function buildMountains() {
+    MT = [];
+    MLAY.forEach(function (L, li) {
+      [0, 1].forEach(function (e) {
+        var r = rng(900 + li * 31 + e * 7), s = BK0 - L.d - 14, S1 = BK1 + 14, peaks = [], sp, p, k, n, t;
+        while (s < S1) {
+          sp = 8 + r() * 6; p = { c: s + sp / 2, w: sp * (.95 + r() * .35), h: L.H * (.5 + r() * .62), a: .3 + r() * .25, b: .3 + r() * .25, ja: (r() - .5) * .3, jb: (r() - .5) * .3, trees: [] };
+          if (L.tr) {
+            n = L.tr === 2 ? 34 : 24;
+            for (k = 0; k < n; k++) { t = (r() * 2 - 1) * .82; p.trees.push({ s: p.c + t * p.w, yo: r() * p.h * (1 - Math.abs(t)) * .8, th: (L.tr === 2 ? 58 : 38) + r() * (L.tr === 2 ? 70 : 46), sh: r() }); }
+            p.trees.sort(function (a, b) { return b.yo - a.yo; });
+          }
+          peaks.push(p); s += sp * (.7 + r() * .3);
+        }
+        MT.push({ li: li, e: e, L: L, peaks: peaks });
+      });
+    });
+  }
+  function mTree(x, y, th, sh) {
+    var w = th * .26, d = ctx;
+    d.fillStyle = '#4a3422'; d.fillRect(x - 1.5, y - th * .08, 3, th * .1);
+    d.fillStyle = sh > .5 ? '#2c6a34' : '#255c2e'; d.beginPath();
+    d.moveTo(x, y - th); d.lineTo(x + w * .5, y - th * .64); d.lineTo(x + w * .26, y - th * .64); d.lineTo(x + w * .74, y - th * .34); d.lineTo(x + w * .4, y - th * .34);
+    d.lineTo(x + w, y - th * .06); d.lineTo(x - w, y - th * .06); d.lineTo(x - w * .4, y - th * .34); d.lineTo(x - w * .74, y - th * .34); d.lineTo(x - w * .26, y - th * .64); d.lineTo(x - w * .5, y - th * .64); d.closePath(); d.fill();
+    d.fillStyle = 'rgba(160,220,120,.28)'; d.beginPath();
+    d.moveTo(x, y - th); d.lineTo(x - w * .5, y - th * .64); d.lineTo(x - w * .26, y - th * .64); d.lineTo(x - w * .74, y - th * .34); d.lineTo(x - w * .4, y - th * .34); d.lineTo(x - w, y - th * .06); d.lineTo(x, y - th * .06); d.closePath(); d.fill();
+  }
+  function drawMountains(xl, xr) {
+    if (!MT) buildMountains();
+    MT.forEach(function (m) {
+      var L = m.L, ext = 16 * L.d + 150, e = m.e;
+      m.peaks.forEach(function (p) {
+        var bc = mEdge(e, L.d, p.c), fa = mEdge(e, L.d, p.c - p.w), fb = mEdge(e, L.d, p.c + p.w), ap = [bc[0], bc[1] - p.h];
+        if (ap[0] < xl - 260 || ap[0] > xr + 260) return;
+        var ma = mEdge(e, L.d, p.c - p.w * p.a), mb = mEdge(e, L.d, p.c + p.w * p.b);
+        var sa = [ma[0] + p.ja * 60, ma[1] - p.h * (.38 + p.ja)], sb = [mb[0] + p.jb * 60, mb[1] - p.h * (.38 + p.jb)];
+        var litA = fa[0] < fb[0];
+        var cA = litA ? L.c[0] : L.c[1], cB = litA ? L.c[1] : L.c[0], rA = litA ? L.r[0] : L.r[1], rB = litA ? L.r[1] : L.r[0], gA = ctx.createLinearGradient(0, ap[1], 0, bc[1] + 10), gB = ctx.createLinearGradient(0, ap[1], 0, bc[1] + 10);
+        gA.addColorStop(0, rA); gA.addColorStop(.55, cA); gA.addColorStop(1, cA); gB.addColorStop(0, rB); gB.addColorStop(.55, cB); gB.addColorStop(1, cB);
+        poly(ctx, [fa, sa, ap, bc, [bc[0], bc[1] + ext], [fa[0], fa[1] + ext]], gA);
+        poly(ctx, [bc, ap, sb, fb, [fb[0], fb[1] + ext], [bc[0], bc[1] + ext]], gB);
+        ln(ctx, ap, bc, 'rgba(10,30,15,.28)', 2.4); ln(ctx, ap, sa, 'rgba(255,255,255,.22)', 1.6); ln(ctx, ap, sb, 'rgba(10,30,15,.22)', 1.6);
+        ln(ctx, lerp(ap, sa, .5), lerp(bc, fa, .55), 'rgba(10,30,15,.14)', 1.6); ln(ctx, lerp(ap, sb, .5), lerp(bc, fb, .55), 'rgba(10,30,15,.18)', 1.6);
+        if (L.snow && p.h > L.H * L.snow) {
+          var lp = lerp(ap, sa, .5), rp = lerp(ap, sb, .5);
+          poly(ctx, [ap, lp, [lerp(lp, rp, .3)[0], lerp(lp, rp, .3)[1] + 20], [ap[0], ap[1] + (lp[1] - ap[1]) * 1.3], [lerp(lp, rp, .7)[0], lerp(lp, rp, .7)[1] + 16], rp], '#f1f6fa');
+        }
+      });
+      if (L.tr) m.peaks.forEach(function (p) {
+        var bc = mEdge(e, L.d, p.c);
+        if (bc[0] < xl - 260 || bc[0] > xr + 260) return;
+        p.trees.forEach(function (t) { var q = mEdge(e, L.d, t.s); mTree(q[0], q[1] - t.yo, t.th, t.sh); });
+      });
+    });
+  }
   /* ---------- الرسم الديناميكي ---------- */
   function sq(a, b) { return [px(a, a, 0), px(b, a, 0), px(b, b, 0), px(a, b, 0)]; }
   function drawWater() {
@@ -2164,6 +2229,7 @@
     k = zoom * dpr; cs = px(cam.x, cam.z, ELEV);
     ctx.setTransform(k, 0, 0, k, VW * dpr / 2 - cs[0] * k, VH * dpr / 2 - cs[1] * k);
     W2 = VW / 2 / zoom; H2 = VH / 2 / zoom; L = cs[0] - W2 - 90; Rr = cs[0] + W2 + 90; Tp = cs[1] - H2 - 300; Bt = cs[1] + H2 + 60;
+    drawMountains(L, Rr);
     drawRoad(); drawBankStuff(); drawParkGround();
     ctx.drawImage(cache, -COX, -COY, CW, CH);
 
