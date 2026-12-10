@@ -393,7 +393,7 @@
     var u = tr.u, out = [], i, c;
     for (i = 0; i < 6; i++) { c = trainPos(u - i * 1.8); c.i = i; c.s = c.x + c.z; out.push(c); }
     trainPts = out.slice();
-    out = out.concat(VEH);
+    out = out.concat(VEH).concat(STREET);
     walkers.forEach(function (w) { if (!w.hid) out.push(w); });
     out.push(FARMER); out = out.concat(facWorkers()).concat(parkVisitors());
     TKP = truckActor(Date.now()); if (TKP) out.push(TKP);
@@ -545,25 +545,18 @@
     }
     ctx.stroke();
     poly(ctx, sq(a - .2, b + .2), null, '#4b4f55', 2.2); poly(ctx, sq(a + .2, b - .2), null, '#4b4f55', 2.2);
-    [[26, 54], [-44, -16]].forEach(function (e) {   // طريق الغابة: الشاحنة تجي وتروح منه
+    [[21, 54], [-44, -11]].forEach(function (e) {   // طريق الغابة: الشاحنة تجي وتروح منه
       var z0 = TKC.STOP.z - .75, z1 = TKC.STOP.z + .75;
       poly(ctx, [px(e[0], z0 - .25, 0), px(e[1], z0 - .25, 0), px(e[1], z1 + .25, 0), px(e[0], z1 + .25, 0)], '#a99a78');
       poly(ctx, [px(e[0], z0, 0), px(e[1], z0, 0), px(e[1], z1, 0), px(e[0], z1, 0)], '#6d7075');
       ctx.save(); ctx.setLineDash([10, 8]); ln(ctx, px(e[0], TKC.STOP.z, 0), px(e[1], TKC.STOP.z, 0), '#e9d98c', 2); ctx.restore();
     });
+    drawRoadCrossings();
     drawFactoryPads();
   }
 
 
-  /* ---------- الشارع العريض + السيارات (تتوقف للمشاة وتحافظ على مسافة) ---------- */
-  function sqPos(u, a, b) {
-    var T = b - a, L4 = 4 * T, side, t;
-    u = ((u % L4) + L4) % L4; side = Math.floor(u / T); t = u - side * T;
-    if (side === 0) return { x: a + t, z: a, ax: 'x', dir: 1 };
-    if (side === 1) return { x: b, z: a + t, ax: 'z', dir: 1 };
-    if (side === 2) return { x: b - t, z: b, ax: 'x', dir: -1 };
-    return { x: a, z: b - t, ax: 'z', dir: -1 };
-  }
+  /* ---------- الشارع الوحيد (جهة المصانع): مستقيم وطويل، سيارات ذهاب وإياب على اليمين، إشارة مرور وممر مشاة وتقاطع سكة ---------- */
   function mod(a, n) { return ((a % n) + n) % n; }
   var CARCOL = ['#c8372d', '#2f5f9a', '#e9e9e6', '#3a7d52', '#8e9399', '#2b2f36', '#d9822b', '#6b3f8c', '#b9a47a'];
   var VT = {   // l: نصف الطول، w: نصف العرض، bh: ارتفاع الهيكل، ch: ارتفاع المقصورة، cab: مدى المقصورة (نسبة للأمام)
@@ -574,61 +567,107 @@
     taxi:   { l: .64, w: .27, bh: 8,  ch: 6.5, cab: [-.5, .3] },
     bus:    { l: 1.0, w: .31, bh: 24, ch: 0,   cab: null }
   };
-  var LANE = [{ a: -14.7, b: 24.7, ccw: 0, vmax: 2.5 }, { a: -12.3, b: 22.3, ccw: 1, vmax: 2.2 }];
-  var VEH = [], trainPts = [];
-  var ZONES = [   // ممرات المشاة: مشاة الطريق للسيارات + مشاة السكة للقطار
-    { kind: 'road', x0: -15.9, x1: -11.1, z0: -1.25, z1: .25, cx: -13.5, cz: -.5, p: function (l) { return 3 * (l.b - l.a) + l.b + .5; } },
-    { kind: 'road', x0: -1.25, x1: .25, z0: -15.9, z1: -11.1, cx: -.5, cz: -13.5, p: function (l) { return -.5 - l.a; } },
-    { kind: 'rail', x0: -19.3, x1: -17.7, z0: -1.25, z1: .25, cx: -18.5, cz: -.5 },
-    { kind: 'rail', x0: -1.25, x1: .25, z0: -19.3, z1: -17.7, cx: -.5, cz: -18.5 }
-  ];
-  function laneL(l) { return 4 * (l.b - l.a); }
+  var RD = { x0: BK0 + 1, x1: BK1 - 1, z0: -16, z1: -11, zc: -13.5 };   // الشارع: من أول الخريطة لآخرها، موازي للسكة وللمصانع
+  var LANE = [{ dir: 1, z: -12.3, vmax: 2.6, next: 2 }, { dir: -1, z: -14.7, vmax: 2.6, next: 4 }];   // السير على اليمين: ذهاب (شرق) وإياب (غرب)
+  var XW = { kind: 'road', x0: -1.6, x1: .6, z0: -15.9, z1: -11.1, cx: -.5, cz: -13.5, busy: false, waiting: false };   // ممر المشاة (امتداد طريق المزرعة الداخلي)
+  var ZONES = [XW], STOPX = [XW.x0 - .5, XW.x1 + .5];   // خط التوقف لكل اتجاه
+  var RGATE = [{ x: TRK0, u: 3 * TL + (TRK1 - RD.zc), k: 0, shut: false }, { x: TRK1, u: TL + (RD.zc - TRK0), k: 0, shut: false }];   // تقاطعا السكة مع الشارع
+  var VEH = [], trainPts = [], STREET = [], ROADP = [], SIG = { ph: 'G', t: 0 };
+
   function zoneHas(Z, x, z) { return x >= Z.x0 && x <= Z.x1 && z >= Z.z0 && z <= Z.z1; }
-  function aheadTo(c, Z) {       // المسافة من السيارة إلى ممر المشاة على مسارها (موجبة = قبل الممر)
-    var l = LANE[c.lane], L = laneL(l), p = Z.p(l), uc = l.ccw ? mod(L - p, L) : mod(p, L);
-    return mod(uc - c.u, L);
-  }
-  function zoneClear(Z) {
-    var i, c, a, L;
-    if (Z.kind === 'rail') { for (i = 0; i < trainPts.length; i++) if (Math.hypot(trainPts[i].x - Z.cx, trainPts[i].z - Z.cz) < 7.5) return false; return true; }
-    for (i = 0; i < VEH.length; i++) { c = VEH[i]; a = aheadTo(c, Z); L = laneL(LANE[c.lane]); if (a < 5.8 || a > L - 1.9) return false; }
+  function carLight() { return SIG.ph === 'G' ? 'green' : SIG.ph === 'Y' ? 'yellow' : 'red'; }
+  function pedLight() { return SIG.ph === 'W' ? 'walk' : SIG.ph === 'F' ? 'flash' : 'dont'; }
+  function zoneClear(Z) {   // يسمح للمشاة بالدخول فقط وقت إشارتهم الخضراء وبعد خلو الممر من السيارات
+    var i, c, T;
+    if (SIG.ph !== 'W') return false;
+    for (i = 0; i < VEH.length; i++) { c = VEH[i]; T = VT[c.type]; if (c.p + T.l > Z.x0 - .25 && c.p - T.l < Z.x1 + .25) return false; }
     return true;
   }
+  function stepSig(dt) {   // إشارة بزر المشاة: أخضر للسيارات حتى يوصل شخص وينتظر، ثم أصفر، أحمر للكل، مشي، وميض، أحمر للكل
+    var S = SIG; S.t += dt;
+    if (S.ph === 'G') { if (S.t > 8 && XW.waiting) { S.ph = 'Y'; S.t = 0; } }
+    else if (S.ph === 'Y') { if (S.t > 2.4) { S.ph = 'R1'; S.t = 0; } }
+    else if (S.ph === 'R1') { if (S.t > 1.4) { S.ph = 'W'; S.t = 0; } }
+    else if (S.ph === 'W') { if (S.t > 9) { S.ph = 'F'; S.t = 0; } }
+    else if (S.ph === 'F') { if (S.t > 4) { S.ph = 'R2'; S.t = 0; } }
+    else if (S.t > 1.6 && !XW.busy) { S.ph = 'G'; S.t = 0; }
+  }
+  function gateShut(g) {   // القطار قريب من التقاطع (قبله بـ 7 مربعات أو لسه ما عبر)
+    var L4 = 4 * TL, i, d;
+    for (i = 0; i < 6; i++) { d = mod(g.u - (tr.u - i * 1.8) + L4 / 2, L4) - L4 / 2; if (d > -2 && d < 8.5) return true; }
+    return false;
+  }
+  function mkCar(lane, p, v) {
+    var r = Math.random(), type = r < .3 ? 'sedan' : r < .45 ? 'hatch' : r < .6 ? 'suv' : r < .72 ? 'pickup' : r < .92 ? 'taxi' : 'bus', L = LANE[lane], c;
+    c = { lane: lane, p: p, v: v, type: type, vmax: L.vmax * (.82 + Math.random() * .3) * (type === 'bus' ? .85 : 1), kind: 'v', brk: false, ax: 'x', dir: L.dir, jit: (Math.random() - .5) * .16, wr: Math.random() * 6 };
+    c.col = type === 'bus' ? '#f2f0e8' : type === 'taxi' ? '#f4f1e8' : CARCOL[Math.floor(Math.random() * CARCOL.length)];
+    c.x = p; c.z = L.z + c.jit; c.s = c.x + c.z;
+    return c;
+  }
   function initVeh() {
-    var r = rng(91), types = [['bus', 'sedan', 'suv', 'taxi', 'hatch', 'pickup'], ['sedan', 'hatch', 'pickup', 'taxi', 'suv', 'bus']], i, k, l, t, c;
-    VEH = [];
-    for (l = 0; l < 2; l++) for (k = 0; k < 6; k++) {
-      t = types[l][k]; c = { lane: l, u: k * laneL(LANE[l]) / 6 + r() * 6, v: LANE[l].vmax, type: t, vmax: LANE[l].vmax * (.88 + r() * .22), kind: 'v', brk: false };
-      c.col = t === 'bus' ? '#f2f0e8' : t === 'taxi' ? '#f0c53a' : CARCOL[Math.floor(r() * CARCOL.length)];
-      VEH.push(c);
+    var l, p;
+    VEH = []; SIG.ph = 'G'; SIG.t = 0;
+    for (l = 0; l < 2; l++) {
+      LANE[l].next = 1 + Math.random() * 4; p = RD.x0 + 6 + Math.random() * 8;
+      while (p < RD.x1 - 6) { VEH.push(mkCar(l, LANE[l].dir > 0 ? p : RD.x0 + RD.x1 - p, LANE[l].vmax * .85)); p += 11 + Math.random() * 12; }
     }
     stepVeh(0);
   }
   function stepVeh(dt) {
-    var i, j, c, o, l, L, T, vt, g, a, z, p, stopAt;
-    for (i = 0; i < VEH.length; i++) {
-      c = VEH[i]; l = LANE[c.lane]; L = laneL(l); T = VT[c.type]; vt = c.vmax;
-      for (j = 0; j < VEH.length; j++) {            // إبقاء مسافة أمان عن السيارة التي أمامي
-        o = VEH[j]; if (o === c || o.lane !== c.lane) continue;
-        g = mod(o.u - c.u, L) - T.l - VT[o.type].l - .4;
-        if (g < 2.4) vt = Math.min(vt, Math.max(0, g * 1.2));
+    var i, j, k, c, o, l, T, dir, front, gap, vl, dist, g, cl, acc, v, dv, sx, ex, free, gt, keep = [];
+    stepSig(dt);
+    RGATE.forEach(function (q) { q.shut = gateShut(q); q.k = clamp(q.k + (q.shut ? .8 : -.6) * dt, 0, 1); });
+    for (l = 0; l < 2; l++) {                       // دخول سيارات جديدة من طرفي الشارع
+      LANE[l].next -= dt;
+      if (LANE[l].next <= 0 && VEH.length < 26) {
+        ex = LANE[l].dir > 0 ? RD.x0 : RD.x1; free = true;
+        for (j = 0; j < VEH.length; j++) if (VEH[j].lane === l && Math.abs(VEH[j].p - ex) < 9) free = false;
+        if (free) { VEH.push(mkCar(l, ex, LANE[l].vmax * .85)); LANE[l].next = 2.2 + Math.random() * 5.5; } else LANE[l].next = .5;
       }
-      if (TKP && TKP.h < 2) {                       // السيارات تتمهل/تقف إذا الشاحنة قدامها أو تقطع طريقها
-        var tdx = TKP.x - c.x, tdz = TKP.z - c.z, tah = c.ax === 'x' ? tdx * c.dir : tdz * c.dir, tlat = c.ax === 'x' ? Math.abs(tdz) : Math.abs(tdx);
-        if (tlat < (c.ax === TKP.ax ? .8 : 1.7) && tah > 0 && tah < 4.4) vt = Math.min(vt, Math.max(0, (tah - 2.1) * 1.3));
-      }
-      for (j = 0; j < 2; j++) {                     // التوقف قبل ممر مشاة فيه شخص
-        z = ZONES[j]; if (!z.busy) continue;
-        a = aheadTo(c, z); stopAt = T.l + .75 + .45;
-        if (a > stopAt - .35 && a < 5.5) vt = Math.min(vt, Math.max(0, (a - stopAt) * 1.4));
-      }
-      c.brk = c.v > vt + .05;
-      c.v = c.v > vt ? Math.max(vt, c.v - 4.2 * dt) : Math.min(vt, c.v + 1.5 * dt);
-      c.u = mod(c.u + c.v * dt, L);
-      if (l.ccw) { p = sqPos(L - c.u, l.a, l.b); p.dir = -p.dir; } else p = sqPos(c.u, l.a, l.b);
-      c.x = p.x; c.z = p.z; c.ax = p.ax; c.dir = p.dir; c.s = c.x + c.z;
     }
+    for (i = 0; i < VEH.length; i++) {
+      c = VEH[i]; l = LANE[c.lane]; T = VT[c.type]; dir = l.dir; front = c.p + dir * T.l; gap = 1e9; vl = c.vmax; v = c.v;
+      for (j = 0; j < VEH.length; j++) {            // السيارة التي أمامي بنفس المسار
+        o = VEH[j]; if (o === c || o.lane !== c.lane) continue;
+        dist = (o.p - c.p) * dir; if (dist <= 0) continue;
+        g = dist - T.l - VT[o.type].l; if (g < gap) { gap = g; vl = o.v; }
+      }
+      dist = (STOPX[c.lane] - front) * dir;         // إشارة المرور وممر المشاة
+      if (dist > 0) {
+        cl = carLight();
+        if (XW.busy || cl === 'red' || (cl === 'yellow' && v * v / (2 * Math.max(dist, .05)) < 3.4)) { g = dist + .45; if (g < gap) { gap = g; vl = 0; } }
+      }
+      for (k = 0; k < 2; k++) {                     // تقاطع السكة: القطار قريب = توقف قبل الخط
+        gt = RGATE[k]; if (!gt.shut) continue;
+        dist = (gt.x - dir * 1.9 - front) * dir;
+        if (dist > 0) { g = dist + .45; if (g < gap) { gap = g; vl = 0; } }
+      }
+      acc = 1.15 * (1 - Math.pow(v / c.vmax, 4));   // نموذج IDM: تسارع طبيعي وفرملة ناعمة ومسافة أمان
+      if (gap < 80) { dv = v - vl; sx = .6 + Math.max(0, v * .9 + v * dv / (2 * Math.sqrt(1.15 * 2.2))); acc -= 1.15 * Math.pow(sx / Math.max(gap, .08), 2); }
+      acc = clamp(acc, -7, 1.15);
+      c.brk = acc < -.35 || (v < .2 && gap < 3);
+      c.v = Math.max(0, v + acc * dt); c.p += dir * c.v * dt; c.wr += c.v * dt * 2.6;
+      c.x = c.p; c.z = l.z + c.jit; c.s = c.x + c.z;
+      if (dir > 0 ? c.p < RD.x1 + 2 : c.p > RD.x0 - 2) keep.push(c);
+    }
+    VEH = keep;
   }
+  function buildStreet() {   // أعمدة الإشارة والتقاطعات والإنارة + ترقيع الإسفلت
+    var x, k, r = rng(77);
+    STREET = [
+      { kind: 'g', t: 'car', x: STOPX[0] - .45, z: RD.z1 - .3 }, { kind: 'g', t: 'car', x: STOPX[1] + .45, z: RD.z0 - .28 },
+      { kind: 'g', t: 'ped', x: XW.x0 - .1, z: RD.z1 - .3 }, { kind: 'g', t: 'ped', x: XW.x1 + .1, z: RD.z0 - .28 }
+    ];
+    RGATE.forEach(function (g, gi) {
+      STREET.push({ kind: 'g', t: 'gate', gi: gi, x: g.x - 1.55, z: RD.z1 - .3, dz: RD.zc - (RD.z1 - .3) });
+      STREET.push({ kind: 'g', t: 'gate', gi: gi, x: g.x + 1.55, z: RD.z0 - .28, dz: RD.zc - (RD.z0 - .28) });
+    });
+    for (x = -64; x < 76; x += 15) if (Math.abs(x - XW.cx) > 4 && Math.abs(x - RGATE[0].x) > 4 && Math.abs(x - RGATE[1].x) > 4) STREET.push({ kind: 'g', t: 'lamp', x: x, z: RD.z0 - .3 });
+    STREET.forEach(function (o) { o.s = o.x + o.z; });
+    ROADP = [];
+    for (k = 0; k < 90; k++) { x = RD.x0 + r() * (RD.x1 - RD.x0); ROADP.push({ x: x, w: .5 + r() * 1.7, z: RD.z0 + .3 + r() * 4, h: .12 + r() * .35, c: r() > .5 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.05)' }); }
+  }
+  buildStreet();
   function bx(x0, x1, z0, z1, h0, h1, top, zc, xc, H) {
     H = H || 0;
     poly(ctx, [px(x0, z1, H + h1), px(x1, z1, H + h1), px(x1, z1, H + h0), px(x0, z1, H + h0)], zc, 'rgba(0,0,0,.28)', .8);
@@ -651,8 +690,9 @@
     quad([wp(hl, hw, bh), wp(hl, -hw, bh), wp(hl, -hw, 3), wp(hl, hw, 3)], shade(col, .68), 'rgba(0,0,0,.35)', .7);         // الطرف الظاهر
     if (c.type === 'pickup') {                                                                                                // صندوق الحمولة
       quad([wp(-hl, -hw, bh), wp(hl * .0, -hw, bh), wp(hl * .0, hw, bh), wp(-hl, hw, bh)], '#2d2f33', 'rgba(0,0,0,.4)', .6);
-    } else quad([wp(-hl, -hw, bh), wp(hl, -hw, bh), wp(hl, hw, bh), wp(-hl, hw, bh)], shade(col, 1.12), 'rgba(0,0,0,.25)', .7);
+    } else quad([wp(-hl, -hw, bh), wp(hl, -hw, bh), wp(hl, hw, bh), wp(-hl, hw, bh)], c.type === 'taxi' ? '#f29a2e' : shade(col, 1.12), 'rgba(0,0,0,.25)', .7);
     ln(ctx, wp(-hl + .05, hw, bh - 1.2), wp(hl - .05, hw, bh - 1.2), 'rgba(255,255,255,.28)', 1);                            // لمعة
+    if (c.type === 'taxi') quad([wp(-hl, hw, bh - 2.4), wp(hl, hw, bh - 2.4), wp(hl, hw, bh - 4.4), wp(-hl, hw, bh - 4.4)], '#f08a1c');   // شريط التكسي البرتقالي
     if (bus) {                                                                                                                 // نوافذ الحافلة وشريط ملوّن
       ln(ctx, wp(-hl, hw, 9), wp(hl, hw, 9), '#2f6ea5', 3);
       for (k = 0; k < 6; k++) { s0 = -hl + .1 + k * (2 * hl - .2) / 6; quad([wp(s0, hw, 21), wp(s0 + .22, hw, 21), wp(s0 + .22, hw, 12), wp(s0, hw, 12)], '#22384c'); }
@@ -669,23 +709,32 @@
       ln(ctx, wp(s0 * .5 + s1 * .5 + .05, hw, bh - 1), wp(s0 * .5 + s1 * .5 + .05, hw, 4.2), 'rgba(0,0,0,.25)', .8);                    // خط الباب
     }
     // الأضواء على الطرف الظاهر
-    var head = d > 0;
+    var head = d > 0, gg;
+    quad([wp(hl, hw, 5.2), wp(hl, -hw, 5.2), wp(hl, -hw, 3.2), wp(hl, hw, 3.2)], '#202327', 'rgba(0,0,0,.4)', .6);                  // المصدّ
+    if (!bus) quad([wp(hl, .1, 6.1), wp(hl, -.1, 6.1), wp(hl, -.1, 4.5), wp(hl, .1, 4.5)], '#f1efe3', 'rgba(0,0,0,.35)', .5);        // لوحة الأرقام
     [-1, 1].forEach(function (sgn) {
       var a = sgn * hw * .62;
-      quad([wp(hl, a - .05, bh - 1), wp(hl, a + .05, bh - 1), wp(hl, a + .05, bh - 3.2), wp(hl, a - .05, bh - 3.2)], head ? '#fff6c8' : (c.brk ? '#ff2a1c' : '#b3261e'));
+      quad([wp(hl, a - .05, bh - 1), wp(hl, a + .05, bh - 1), wp(hl, a + .05, bh - 3.2), wp(hl, a - .05, bh - 3.2)], head ? '#fff6c8' : (c.brk ? '#ff2a1c' : '#9e231c'));
     });
+    if (!head && c.brk) {                                                                                                          // وهج أضواء الفرامل
+      q = wp(hl + .05, 0, bh - 2); gg = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], 12);
+      gg.addColorStop(0, 'rgba(255,60,40,.6)'); gg.addColorStop(1, 'rgba(255,60,40,0)'); ctx.fillStyle = gg; ctx.fillRect(q[0] - 12, q[1] - 12, 24, 24);
+    }
     // العجلات
     [-.58, .58].forEach(function (f) {
       q = wp(f * hl, hw, 3.4);
       ctx.fillStyle = '#16181b'; ctx.beginPath(); ctx.ellipse(q[0], q[1], 3.5, 3.2, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#a5a9ae'; ctx.beginPath(); ctx.ellipse(q[0], q[1], 1.5, 1.4, 0, 0, 7); ctx.fill();
+      var sp = c.wr || 0; ctx.strokeStyle = '#4a4e54'; ctx.lineWidth = .7; ctx.beginPath();
+      ctx.moveTo(q[0] + Math.cos(sp) * 1.3, q[1] + Math.sin(sp) * 1.2); ctx.lineTo(q[0] - Math.cos(sp) * 1.3, q[1] - Math.sin(sp) * 1.2); ctx.stroke();   // دوران العجلة
     });
   }
 
   /* ---------- الناس: مشاة بملابس وأشكال متنوعة، يتوقفون عند الرصيف حتى تمر السيارة أو القطار ---------- */
   var WR = [
     { p: [[-.5, -.5], [10.5, -.5], [10.5, 10.2], [-.5, 10.2]], loop: 1 },
-    { p: [[-.5, 20.5], [-.5, 10.2], [10.5, 10.2], [10.5, 20.5]] }   // ممنوع أي مسار داخل أرض بيت المزارع
+    { p: [[-.5, 20.5], [-.5, 10.2], [10.5, 10.2], [10.5, 20.5]] },   // ممنوع أي مسار داخل أرض بيت المزارع
+    { p: [[-.5, -6.3], [-.5, -16.55]], cross: 1 }   // طريق المزرعة الداخلي ← ممر المشاة ← الرصيف المقابل (بإشارة المرور)
   ], walkers = [], NOGO = { x0: .2, x1: 9.8, z0: .2, z1: 9.8 };
   var SKIN = ['#e3b78f', '#c58d62', '#f0c9a2', '#a8714a', '#d9a577'], HAIR = ['#1f1a17', '#2e231b', '#3d2c20', '#14110f', '#5a4636'];
   var PEOPLE = [   // نوع الشخص: لباس طويل (ثوب/عباءة) أو عادي
@@ -705,12 +754,12 @@
   ];
   function rLen(R) { var j, n = R.p.length, a, b; R.cum = [0]; R.len = 0; for (j = 1; j < n; j++) { R.len += Math.abs(R.p[j][0] - R.p[j - 1][0]) + Math.abs(R.p[j][1] - R.p[j - 1][1]); R.cum.push(R.len); } if (R.loop) R.len += Math.abs(R.p[0][0] - R.p[n - 1][0]) + Math.abs(R.p[0][1] - R.p[n - 1][1]); }
   function initWalkers() {
-    var r = rng(55), defs = [[0, 4], [1, 3]], i = 0, k, R, w, P;
+    var r = rng(55), defs = [[0, 4], [1, 3], [2, 2]], i = 0, k, R, w, P;
     WR.forEach(rLen); walkers = [];
     defs.forEach(function (d) {
       for (k = 0; k < d[1]; k++) {
         R = WR[d[0]]; P = PEOPLE[i++ % PEOPLE.length];
-        walkers.push({ r: R, d: r() * R.len, s: 0, dir: R.loop ? (k % 2 ? 1 : -1) : (r() > .5 ? 1 : -1), v: (P.k ? .55 : .5) + r() * .3, dw: 0, P: P, sk: SKIN[Math.floor(r() * SKIN.length)], hc: HAIR[Math.floor(r() * HAIR.length)], ph: r() * 6, kind: 'w', x: 0, z: 0, h: 0, hid: false, walk: false, fx: 1, front: true });
+        walkers.push({ r: R, d: R.cross ? r() * 4.2 : r() * R.len, s: 0, dir: R.loop ? (k % 2 ? 1 : -1) : (r() > .5 ? 1 : -1), v: (P.k ? .55 : .5) + r() * .3, dw: 0, P: P, sk: SKIN[Math.floor(r() * SKIN.length)], hc: HAIR[Math.floor(r() * HAIR.length)], ph: r() * 6, kind: 'w', x: 0, z: 0, h: 0, hid: false, walk: false, fx: 1, front: true });
       }
     });
     stepWalkers(0);
@@ -725,18 +774,18 @@
   }
   function stepWalkers(dt) {
     var i, Z, w, R, nd, np, q, e, blocked, dx, dy, moved;
-    for (i = 0; i < ZONES.length; i++) { Z = ZONES[i]; Z.busy = walkers.some(function (v) { return !v.hid && zoneHas(Z, v.x, v.z); }); }
+    for (i = 0; i < ZONES.length; i++) { Z = ZONES[i]; Z.busy = walkers.some(function (v) { return !v.hid && zoneHas(Z, v.x, v.z); }); Z.waiting = walkers.some(function (v) { return !v.hid && v.wt > .35; }); }
     walkers.forEach(function (w) {
       R = w.r; blocked = false; moved = false;
       if (w.dw > 0) { w.dw -= dt; w.walk = false; if (w.dw <= 0) w.hid = false; }
       else {
-        nd = w.d + w.dir * w.v * dt; if (R.loop) nd = mod(nd, R.len);
+        nd = w.d + w.dir * w.v * (zoneHas(XW, w.x, w.z) ? 1.5 : 1) * dt; if (R.loop) nd = mod(nd, R.len);
         np = wPosAt(R, nd);
         for (i = 0; i < ZONES.length; i++) { Z = ZONES[i]; if (!zoneHas(Z, w.x, w.z) && zoneHas(Z, np[0], np[1]) && !zoneClear(Z)) blocked = true; }
         if (blocked) { w.walk = false; w.wt = (w.wt || 0) + dt; }
         else {
           w.wt = 0; w.d = nd; w.walk = dt > 0; moved = true; w.ph += dt * w.v * 9.5;
-          if (!R.loop && (w.d >= R.len || w.d <= 0)) { w.hid = !!(R.mall && w.d >= R.len); w.d = w.d <= 0 ? 0 : R.len; w.dir = -w.dir; w.dw = 3 + Math.random() * 5; w.walk = false; }
+          if (!R.loop && (w.d >= R.len || w.d <= 0)) { w.hid = !!(R.mall && w.d >= R.len); w.d = w.d <= 0 ? 0 : R.len; w.dir = -w.dir; w.dw = R.cross ? 20 + Math.random() * 30 : 3 + Math.random() * 5; w.walk = false; }
         }
       }
       q = wPosAt(R, w.d);
@@ -1397,7 +1446,7 @@
     fenceRun(X1, Z0, X1, oz + 2); fenceRun(X1, oz + 3, X1, Zm); fenceRun(X1, Zm, X1, oz + 7); fenceRun(X1, oz + 8, X1, Z1);
     fenceRun(X0, Z1, X1, Z1);
   }
-  function drawActor(c) { if (c.kind === 't') drawTruck(c); else if (c.kind === 'w') drawWalker(c); else if (c.kind === 'v') drawVeh(c); else if (c.kind === 'f') drawPerson(c); else drawCar(c); }
+  function drawActor(c) { if (c.kind === 't') drawTruck(c); else if (c.kind === 'w') drawWalker(c); else if (c.kind === 'v') drawVeh(c); else if (c.kind === 'g') drawStreetObj(c); else if (c.kind === 'f') drawPerson(c); else drawCar(c); }
 
   /* ---------- المصانع والطاحونة ---------- */
   var BLD = [];   // المصانع المبنية (كل مصنع = {x,z,w,d,h,label,wall,roof,chim})
@@ -1493,19 +1542,66 @@
     ctx.fillStyle = '#4a3220'; ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, 7); ctx.fill();
     ctx.restore();
   }
+  /* ---------- رسم الشارع والإشارات ---------- */
+  function strip(x0, x1, z0, z1, fill, stroke, lw) { poly(ctx, [px(x0, z0, 0), px(x1, z0, 0), px(x1, z1, 0), px(x0, z1, 0)], fill, stroke, lw); }
+  function dashSeg(x0, x1, z, col, lw, d1, d2) { if (x1 <= x0) return; ctx.save(); ctx.setLineDash([d1, d2]); ln(ctx, px(x0, z, 0), px(x1, z, 0), col, lw); ctx.restore(); }
   function drawRoad() {
-    var bank = sq(BK0, BK1), riv = sq(RV0, RV1), t;
+    var bank = sq(BK0, BK1), xa = RD.x0, xb = RD.x1, z0 = RD.z0, z1 = RD.z1, zc = RD.zc, k, p, t, g0 = RGATE[0].x, g1 = RGATE[1].x, zl0 = zc + .15, zl1 = z1 - .65, zn0 = z0 + .3, zn1 = zc - .15;
     poly(ctx, bank, lg(ctx, bank[0][1], bank[2][1], '#78a843', '#4d7f2f'));
-    poly(ctx, riv, null, '#b9b5a8', 14);
-    poly(ctx, riv, lg(ctx, riv[0][1], riv[2][1], '#6d7075', '#55585d'));
-    poly(ctx, sq(RV0 + .4, RV1 - .4), null, 'rgba(255,255,255,.75)', 2);
-    poly(ctx, sq(LD0 - .4, LD1 + .4), null, 'rgba(255,255,255,.75)', 2);
-    ctx.save(); ctx.setLineDash([12, 9]); poly(ctx, sq(-13.5, 23.5), null, '#e9d98c', 2.2); ctx.restore();
-    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3; ctx.beginPath();
-    for (t = -15.6; t <= -11.4; t += .6) { var q = px(t, -1.1, 0), e = px(t, .1, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]); }
-    for (t = -15.6; t <= -11.4; t += .6) { q = px(-1.1, t, 0); e = px(.1, t, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]); }
-    ctx.stroke();
-    poly(ctx, [px(-19, -33, 0), px(30, -33, 0), px(30, -21.6, 0), px(-19, -21.6, 0)], lg(ctx, px(-19, -33, 0)[1], px(30, -21.6, 0)[1], '#aaa89b', '#929083'), '#8a887c', 2);
+    poly(ctx, sq(LD0 - .05, LD1 + .05), null, 'rgba(95,80,50,.5)', 3);                    // حافة أرض المزرعة
+    strip(xa, xb, z0 - .6, z0, '#c3bfb0');                                                   // الرصيف الشمالي
+    strip(xa, xb, z0, z1, '#64676c');                                                        // الإسفلت
+    strip(xa, xb, z1 - .45, z1, '#c3bfb0');                                                  // الرصيف الجنوبي
+    ln(ctx, px(xa, z0, 0), px(xb, z0, 0), '#8d897c', 2.4); ln(ctx, px(xa, z1 - .45, 0), px(xb, z1 - .45, 0), '#8d897c', 2.4);
+    for (k = 0; k < ROADP.length; k++) { p = ROADP[k]; strip(p.x, p.x + p.w, p.z, p.z + p.h, p.c); }
+    ln(ctx, px(xa, z0 + .2, 0), px(xb, z0 + .2, 0), 'rgba(255,255,255,.72)', 1.8);          // خطوط الحافة
+    ln(ctx, px(xa, z1 - .65, 0), px(xb, z1 - .65, 0), 'rgba(255,255,255,.72)', 1.8);
+    dashSeg(xa, g0 - 2.3, zc, '#e9d98c', 2, 12, 9); dashSeg(g0 + 2.3, XW.x0 - 1.4, zc, '#e9d98c', 2, 12, 9);   // خط المنتصف (ينقطع عند الممر والسكة)
+    dashSeg(XW.x1 + 1.4, g1 - 2.3, zc, '#e9d98c', 2, 12, 9); dashSeg(g1 + 2.3, xb, zc, '#e9d98c', 2, 12, 9);
+    for (t = z0 + .3; t < z1 - .65; t += .62) strip(XW.x0, XW.x1, t, t + .34, 'rgba(255,255,255,.92)');   // ممر المشاة (زيبرا)
+    strip(STOPX[0], STOPX[0] + .16, zl0, zl1, '#f2f0e4'); strip(STOPX[1] - .16, STOPX[1], zn0, zn1, '#f2f0e4');   // خطوط التوقف
+    RGATE.forEach(function (g) { strip(g.x - 1.9, g.x - 1.76, zl0, zl1, '#f2f0e4'); strip(g.x + 1.76, g.x + 1.9, zn0, zn1, '#f2f0e4'); });
+  }
+  function drawRoadCrossings() {   // ألواح التقاطع فوق السكة ليظهر مستوياً مع الإسفلت
+    var z0 = RD.z0, z1 = RD.z1 - .45, t;
+    RGATE.forEach(function (g) {
+      strip(g.x - .7, g.x + .7, z0, z1, '#5f6267');
+      for (t = z0 + .15; t < z1; t += .5) ln(ctx, px(g.x - .62, t, 0), px(g.x + .62, t, 0), 'rgba(0,0,0,.2)', 1.4);
+      [-.2, .2].forEach(function (o) { ln(ctx, px(g.x + o, z0, 0), px(g.x + o, z1, 0), '#4b4f55', 2.4); ln(ctx, px(g.x + o - .03, z0, 0), px(g.x + o - .03, z1, 0), 'rgba(190,195,200,.55)', 1); });
+    });
+  }
+  function lampDot(x, y, r, on, col) {
+    if (on) { ctx.globalAlpha = .32; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r * 2.4, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.fillStyle = on ? col : 'rgba(25,27,30,.95)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    if (on) { ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.beginPath(); ctx.arc(x - r * .3, y - r * .3, r * .35, 0, 7); ctx.fill(); }
+  }
+  function postAt(q, h, w) {
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(q[0] + 3, q[1] + 1, 5, 2, 0, 0, 7); ctx.fill();
+    ln(ctx, q, [q[0], q[1] - h], '#43484f', w); ln(ctx, [q[0] - w * .3, q[1]], [q[0] - w * .3, q[1] - h], 'rgba(255,255,255,.25)', .8);
+  }
+  function drawStreetObj(o) {
+    var q = px(o.x, o.z, 0), cl, pl, gt, shut, blink, f, hgt, base, tip, tp;
+    if (o.t === 'car') {
+      cl = carLight(); postAt(q, 30, 2.6);
+      ctx.fillStyle = '#25282c'; ctx.fillRect(q[0] - 5.5, q[1] - 56, 11, 27); ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = .8; ctx.strokeRect(q[0] - 5.5, q[1] - 56, 11, 27);
+      lampDot(q[0], q[1] - 51, 3, cl === 'red', '#ff3b30'); lampDot(q[0], q[1] - 43, 3, cl === 'yellow', '#ffc61a'); lampDot(q[0], q[1] - 35, 3, cl === 'green', '#37d65a');
+    } else if (o.t === 'ped') {
+      pl = pedLight(); postAt(q, 26, 2.4);
+      ctx.fillStyle = '#25282c'; ctx.fillRect(q[0] - 5, q[1] - 46, 10, 21); ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = .8; ctx.strokeRect(q[0] - 5, q[1] - 46, 10, 21);
+      lampDot(q[0], q[1] - 40, 3.2, pl === 'dont', '#ff3b30');
+      lampDot(q[0], q[1] - 30, 3.2, pl === 'walk' || (pl === 'flash' && Math.floor(time * 3.5) % 2 === 0), '#37d65a');
+    } else if (o.t === 'gate') {
+      gt = RGATE[o.gi]; shut = gt.shut; blink = Math.floor(time * 2.6) % 2; postAt(q, 24, 2.8);
+      ln(ctx, [q[0] - 7, q[1] - 52], [q[0] + 7, q[1] - 40], '#f3f1ea', 2.2); ln(ctx, [q[0] + 7, q[1] - 52], [q[0] - 7, q[1] - 40], '#f3f1ea', 2.2);   // علامة تقاطع سكة
+      ctx.fillStyle = '#2a2d31'; ctx.fillRect(q[0] - 7, q[1] - 38, 14, 12);
+      lampDot(q[0] - 3.2, q[1] - 32, 2.6, shut && blink === 1, '#ff3b30'); lampDot(q[0] + 3.2, q[1] - 32, 2.6, shut && blink === 0, '#ff3b30');
+      f = .16 + .84 * gt.k; hgt = 18 + 30 * (1 - gt.k); base = px(o.x, o.z, 18); tip = px(o.x, o.z + o.dz * f, hgt);   // الذراع تنزل وتطلع
+      ln(ctx, base, tip, '#f3f1ea', 3.6); ctx.save(); ctx.setLineDash([5, 5]); ln(ctx, base, tip, '#d63a2f', 3.6); ctx.restore();
+    } else if (o.t === 'lamp') {
+      postAt(q, 54, 2.2); tp = px(o.x, o.z + 1, 54); ln(ctx, [q[0], q[1] - 54], tp, '#43484f', 2);
+      ctx.fillStyle = '#5a5f66'; ctx.beginPath(); ctx.ellipse(tp[0], tp[1], 5, 2.2, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff3c0'; ctx.beginPath(); ctx.ellipse(tp[0], tp[1] + 1.2, 3.6, 1.4, 0, 0, 7); ctx.fill();
+    }
   }
 
   /* ---------- الكاش الثابت: الأرض والمنحدرات ---------- */
@@ -1541,8 +1637,8 @@
       ax = Grid.isCanal(x); az = Grid.isCanal(z); if (!ax && !az) continue;
       q = px(x, z, ELEV); g.drawImage(spr[ax && az ? 'r2' : ax ? 'r1' : 'r0'], q[0] - OX, q[1] - OY, SW, SH);
     }
-    face(g, px(LD0, LD1, ELEV), (LD1 - LD0) * 32, .5, ['#aaa699', '#7d796c'], 1);
-    face(g, px(LD1, LD1, ELEV), (LD1 - LD0) * 32, -.5, ['#8e8a7c', '#625e52'], 2);
+    face(g, px(LD0, LD1, ELEV), (LD1 - LD0) * 32, .5, ['#a07c4e', '#6c4f2e'], 1);
+    face(g, px(LD1, LD1, ELEV), (LD1 - LD0) * 32, -.5, ['#876437', '#583f22'], 2);
   }
 
   function rebuild() {
@@ -1991,6 +2087,7 @@
     for (z = -46; z <= 56; z++) for (x = -46; x <= 56; x++) {
       if (x >= RV0 - 1 && x <= RV1 && z >= RV0 - 1 && z <= RV1) continue;
       if (x >= -22 && x <= 30 && z >= -22 && z <= 30) continue;
+      if (z >= -17 && z <= -10) continue;   // الشارع
       if ((x >= 27 || x <= -17) && Math.abs(z - TKC.STOP.z + .5) < 2.6) continue;   // ممر طريق الشاحنة
       if (((x >= 27 && x <= 55) || (x <= -17 && x >= -56)) && z >= 11 && z <= 27) continue;   // لا أشجار طويلة تغطي الطريق من الأمام
       if (x >= PL.x0 - 3 && x <= PL.x1 + 3 && z >= PL.z0 - 3 && z <= PL.z1 + 3) continue;   // أرض الملاهي
@@ -2088,7 +2185,7 @@
       o.vy += o.g * dt; o.x += o.vx * dt; o.y += o.vy * dt; ctx.globalAlpha = Math.min(1, o.life / o.max * 2); ctx.fillStyle = o.c; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    ctx.save(); poly(ctx, sq(RV0, RV1), null); ctx.clip();
+    ctx.save(); poly(ctx, sq(BK0, BK1), null); ctx.clip();
     clouds.forEach(function (c) {
       c.x += dt * .35 * c.s; c.z += dt * .12 * c.s; if (c.x > RV1 + 14) { c.x = RV0 - 14; c.z = RV0 + Math.random() * 50; }
       var m = px(c.x, c.z, 0), rg = ctx.createRadialGradient(m[0], m[1], 0, m[0], m[1], 280 * c.s);

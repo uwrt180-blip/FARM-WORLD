@@ -21,7 +21,7 @@
 
     (function loop() { try { FW.World.render(); } catch (e) { console.error('render error', e); } requestAnimationFrame(loop); })();   // أي خطأ في الرسم لا يوقف اللعبة
     boot.classList.add('gone');
-    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js?v=17').catch(function () {});
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js?v=19').catch(function () {});
   }
   window.addEventListener('load', boot);
 })();
