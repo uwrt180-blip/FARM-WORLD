@@ -215,6 +215,6 @@ console.log('OK - ' + n + ' assertions passed');
   // حفظ قديم بدون ملاهي + حفظ فاسد
   FW.Save.write({ coins: 5, seeds: {}, crops: {}, chunks: ['0,0'], tiles: {} }); G.load(now); ok(G.data.park && P.lv('gate') === 0, 'old save ok');
   FW.Save.write({ coins: 5, park: { lv: { swing: 3, gate: 0 }, box: -5, ads: 99 } }); G.load(now); ok(P.lv('swing') === 0 && G.data.park.box === 0 && G.data.park.ads === 5, 'corrupt park save sanitized');
-  ok(P.at(5, 40) && !P.at(5, 20) && P.html().indexOf('parkbuild') > 0, 'park lot + html');
+  ok(P.at(-40, 5) && !P.at(5, 40) && !P.at(5, 20) && P.html().indexOf('parkbuild') > 0, 'park lot + html');
   console.log('park tests ok - total ' + n);
 })();

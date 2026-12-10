@@ -3,7 +3,8 @@
 (function () {
   var FW = window.FW, G = FW.Game;
   var MAXLV = 5, ADS_MAX = 5, AVG_RIDES = 3, BOX_MIN = 240, BOX_MIN_CAP = 3000;
-  var LOT = { x0: -14.5, z0: 31.5, x1: 22.5, z1: 57.5 };   // أرض الملاهي: جنوب المزرعة خلف النهر
+  var LOT = { x0: -57.5, z0: -9.5, x1: -20.5, z1: 16.5 };   // أرض الملاهي: غرب سكة القطار، تحت الشارع العام
+  var OFF = { x: -43, z: -41 };   // إزاحة الملاهي عن موضعها القديم (كل إحداثيات المنشآت أدناه مكتوبة بالموضع القديم)
 
   FW.fmt = function (n) { return Math.round(n).toLocaleString('en-US'); };
   var fmt = FW.fmt;
@@ -28,7 +29,7 @@
     { id: 'cotton',   kind: 'food', name: 'غزل البنات',       icon: '🍭', lvl: 5,  cost: 5000,   ppl: 12, price: 8,  up: 7,   x: 14,   z: 35,   r: 1.3, desc: 'حلوى ملونة خفيفة' },
     { id: 'icecream', kind: 'food', name: 'محل الآيس كريم',   icon: '🍦', lvl: 6,  cost: 8000,   ppl: 16, price: 10, up: 11,  x: 17.5, z: 35,   r: 1.3, desc: 'آيس كريم بارد بكل النكهات' }
   ];
-  var BY = {}; ITEMS.forEach(function (i) { BY[i.id] = i; });
+  var BY = {}; ITEMS.forEach(function (i) { i.x += OFF.x; i.z += OFF.z; BY[i.id] = i; });
   var SECTIONS = [['ride', '🎢 الألعاب الكبيرة'], ['game', '🎯 ألعاب الحظ والمهارة'], ['food', '🍿 المأكولات']];
 
   FW.ACH.push({ id: 'park', icon: '🎡', name: 'صاحب الملاهي', stat: 'parkbuilt', fixed: [1, 3, 6, 10, 16], text: 'ابنِ {n} من منشآت الملاهي' });
@@ -144,7 +145,7 @@
   }
   function html() {
     var d = G.data, p = d.park, s = stats(), g = lv('gate'), box = Math.floor(p.box), h;
-    h = '<p class="hint">🎡 الملاهي جنوب المزرعة (ورا النهر). ابنِ البوابة ثم الألعاب: الزوار يدخلون ويدفعون رسم دخول وتذاكر، ويُخصم من الإيراد رواتب العمال وصيانة الألعاب، والباقي صافي ربحك.</p>';
+    h = '<p class="hint">🎡 الملاهي غرب المزرعة (ورا سكة القطار). ابنِ البوابة ثم الألعاب: الزوار يدخلون ويدفعون رسم دخول وتذاكر، ويُخصم من الإيراد رواتب العمال وصيانة الألعاب، والباقي صافي ربحك.</p>';
     h += '<div class="row seedrow facrow parkhead"><div class="top"><div class="ic">🎡</div><div class="info"><b>ملاهي عالم المزارع ' +
       (s.stars ? '<span class="tier">' + new Array(s.stars + 1).join('★') + '</span>' : '') + '</b><small>' +
       (g ? 'تقييم الملاهي حسب عدد الألعاب ومستوياتها' : 'لسا ما افتتحت — ابنِ بوابة الملاهي من الأسفل') + '</small></div></div>';
@@ -173,7 +174,7 @@
   }
 
   FW.Park = {
-    LOT: LOT, ITEMS: ITEMS, BY: BY, lv: lv, stats: stats, mult: mult, liveBox: liveBox,
+    LOT: LOT, OFF: OFF, ITEMS: ITEMS, BY: BY, lv: lv, stats: stats, mult: mult, liveBox: liveBox,
     at: function (x, z) { return x >= Math.floor(LOT.x0) && x <= LOT.x1 && z >= Math.floor(LOT.z0) && z <= LOT.z1; },
     act: function (a, id) {
       if (a === 'parkbuild') return G.parkBuild(id);
