@@ -68,6 +68,7 @@
     });
     G.on(function (type) { if (type === 'inv' || type === 'pref' || type === 'reset' || type === 'chunks') UI.refresh(); });
     $('btnAch').addEventListener('click', UI.openAch);
+    $('lvlbar').addEventListener('click', UI.openAch);
     G.on(function (type) { if (type === 'fac' && modalState && modalState.type === 'shop' && modalState.tab === 'fact') renderModal(); });
     G.on(function (type) { if (type === 'park' && modalState && modalState.type === 'shop' && modalState.tab === 'park') renderModal(); });
     setInterval(function () { if (modalState && modalState.type === 'shop' && modalState.tab === 'park') FW.Park.liveBox(); }, 1000);
@@ -87,8 +88,7 @@
   UI.refreshLevel = function () {
     var d = G.data; if (!d || !d.truck) return;
     var li = G.levelInfo();
-    $('lvlNum').textContent = li.level; $('xpFill').style.width = (li.pct * 100).toFixed(1) + '%';
-    $('xpTxt').textContent = li.xp + ' / ' + li.need + ' XP';
+    $('lvlNum').textContent = li.level;
     $('btnTruck').classList.toggle('alert', d.truck.st === 'parked');
   };
   var bannerQ = [], bannerBusy = false;

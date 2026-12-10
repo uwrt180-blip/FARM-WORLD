@@ -162,3 +162,9 @@ input { user-select: text; -webkit-user-select: text; font-family: inherit; }
   .tool { width: 46px; } .tool .ic { font-size: 20px; } .tool .lb { display: none; }
   .lvl { width: 42px; height: 42px; }
 }
+
+/* ===== v18: شريط الخبرة انحذف — دائرة المستوى زر يفتح نافذة التقدم ===== */
+#lvlbar { width: auto; padding: 0; margin: 0; background: none; border: 0; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#lvlbar:active .lvl { transform: scale(.92); }
+.lvl { transition: transform .12s; }
+.xpwrap, .xpfill { display: none; }

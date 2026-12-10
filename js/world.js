@@ -960,42 +960,301 @@
       else { h.x += dx / d * .3 * dt; h.z += dz / d * .3 * dt; h.ph += dt * 6; h.fx = (dx - dz) >= 0 ? 1 : -1; }
     }
   }
+  /* ================= v18: حيوانات أكثر واقعية =================
+     منحنيات بدل الدوائر + تظليل بالتدرّج + بقع مقصوصة على شكل الجسم + مشية بأربع أرجل + تنفس وذيل وأذن وغمزة */
+  var TAU = 6.2832;
+  function rnd(sd, i) { var v = Math.sin(sd * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); }
+  function ell(x, y, rx, ry, rot) { rot = rot || 0; ctx.moveTo(x + rx * Math.cos(rot), y + rx * Math.sin(rot)); ctx.ellipse(x, y, rx, ry, rot, 0, TAU); }
+  function fe(x, y, rx, ry, rot, col) { ctx.fillStyle = col; ctx.beginPath(); ell(x, y, rx, ry, rot); ctx.fill(); }
+  function groundShadow(rx, ry) { fe(0, .9, rx * 1.15, ry * 1.3, 0, 'rgba(0,0,0,.11)'); fe(0, .8, rx, ry, 0, 'rgba(0,0,0,.2)'); }
+  function seg(a, b, w0, w1, col) {                          // قطعة مستدقّة (ساق/رقبة)
+    var dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+    ctx.fillStyle = col; ctx.beginPath();
+    ctx.moveTo(a[0] + nx * w0 / 2, a[1] + ny * w0 / 2); ctx.lineTo(b[0] + nx * w1 / 2, b[1] + ny * w1 / 2);
+    ctx.lineTo(b[0] - nx * w1 / 2, b[1] - ny * w1 / 2); ctx.lineTo(a[0] - nx * w0 / 2, a[1] - ny * w0 / 2); ctx.closePath(); ctx.fill();
+    fe(b[0], b[1], w1 / 2, w1 / 2, 0, col);
+  }
+  function limb(a, k, f, w0, w1, w2, col, hoof, mud) {       // ساق بمفصل + حافر
+    seg(a, k, w0, w1, col); seg(k, f, w1, w2, col);
+    if (mud) seg(k, f, w1 * .9, w2 * .9, mud);
+    fe(f[0] + .3, f[1] - .15, w2 * .62, w2 * .38, 0, hoof);
+  }
+  function hairStrokes(sd, n, x0, y0, w, h, col, len) {      // شعر قصير
+    var i, x, y; ctx.strokeStyle = col; ctx.lineWidth = .45; ctx.beginPath();
+    for (i = 0; i < n; i++) { x = x0 + rnd(sd, 100 + i) * w; y = y0 + rnd(sd, 200 + i) * h; ctx.moveTo(x, y); ctx.lineTo(x - len, y + len * .6); }
+    ctx.stroke();
+  }
+
+  /* ---------- الدجاجة ---------- */
+  var HENP = [['#f8f6ef', '#d3cdbd', '#e8e3d3', '#bdb6a3'], ['#c68a45', '#90592a', '#ad6c30', '#4d2d16'], ['#45434a', '#242227', '#33403a', '#17302a']];
   function drawHen(h) {
-    var q = px(h.x, h.z, ELEV), moving = h.peck <= 0 && h.t <= 0, bob = moving ? Math.abs(Math.sin(h.ph)) * .8 : 0, pk = h.peck > 0 ? Math.abs(Math.sin(time * 14 + h.ph)) * 3 : 0, br = ['#f6f3ea', '#b8793a', '#7b4a2a'][h.col], br2 = ['#d9d5c8', '#8f5a28', '#5a3519'][h.col], g;
-    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.25 * h.fx, 1.25);
-    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, .6, 4.6, 1.5, 0, 0, 7); ctx.fill();
-    ln(ctx, [-1, -3.2], [-1 + (moving ? Math.sin(h.ph) * 1.2 : 0), 0], '#e0952f', 1); ln(ctx, [1.2, -3.2], [1.2 - (moving ? Math.sin(h.ph) * 1.2 : 0), 0], '#e0952f', 1);
-    poly(ctx, [[-4, -6 - bob], [-7.4, -10.4 - bob], [-8.4, -7.6 - bob], [-6.6, -5.4 - bob]], br2); poly(ctx, [[-4.6, -6.4 - bob], [-6.4, -11 - bob], [-5.6, -6 - bob]], br);
-    g = ctx.createRadialGradient(-1, -8 - bob, 1, 0, -6 - bob, 5.6); g.addColorStop(0, br); g.addColorStop(1, br2);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, -5.6 - bob, 5, 3.9, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = br2; ctx.beginPath(); ctx.ellipse(-.8, -5.6 - bob, 2.8, 1.8, -.2, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = .4; for (var wi = 0; wi < 3; wi++) { ctx.beginPath(); ctx.moveTo(-2.4 + wi, -6.4 - bob); ctx.lineTo(-3 + wi, -4.6 - bob); ctx.stroke(); }
-    ctx.fillStyle = br; ctx.beginPath(); ctx.ellipse(3.6, -9 - bob + pk, 2.1, 2.2, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#d9322a'; ctx.beginPath(); ctx.arc(3.2, -11.2 - bob + pk, 1, 0, 7); ctx.arc(4.1, -11.1 - bob + pk, .8, 0, 7); ctx.fill();
-    poly(ctx, [[5.4, -9.4 - bob + pk], [7.2, -8.8 - bob + pk], [5.4, -8.3 - bob + pk]], '#e8a02e');
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(4.3, -9.4 - bob + pk, .5, 0, 7); ctx.fill();
+    var sd = h.sd || (h.sd = 1 + Math.random() * 97), q = px(h.x, h.z, ELEV), mv = h.peck <= 0 && h.t <= 0, pecking = h.peck > 0, cp = HENP[h.col % 3],
+        bob = mv ? Math.abs(Math.sin(h.ph)) * .8 : Math.sin(time * 2 + sd) * .12, pk = pecking ? Math.abs(Math.sin(time * 14 + h.ph)) : 0, i, g, hdx, hdy, fs = mv ? Math.sin(h.ph) * 1.4 : 0,
+        blink = (Math.sin(time * .9 + sd * 5) > .985);
+    hdx = pecking ? 7.4 + pk * .6 : 5 + (mv ? Math.sin(h.ph) * .5 : 0); hdy = pecking ? -3.6 - pk * 1.6 : -12.2 - bob * .6;
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.3 * h.fx, 1.3); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    groundShadow(5.2, 1.5);
+    // الأرجل
+    [[-.2 + fs, '#c98a2a'], [1.6 - fs, '#e0a23a']].forEach(function (L) {
+      ctx.strokeStyle = L[1]; ctx.lineWidth = .95; ctx.beginPath(); ctx.moveTo(L[0] * .3, -4.4 - bob); ctx.lineTo(L[0], -.4); ctx.stroke();
+      ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(L[0], -.4); ctx.lineTo(L[0] + 2.2, 0); ctx.moveTo(L[0], -.4); ctx.lineTo(L[0] + 1.6, .5); ctx.moveTo(L[0], -.4); ctx.lineTo(L[0] - 1.1, .1); ctx.stroke();
+    });
+    // ريش الذيل (3 ريشات منحنية)
+    [[-7, -9, -11.6, -14.6, cp[3]], [-6.6, -9.6, -10, -15.6, cp[1]], [-6.2, -9.2, -8.2, -15.2, cp[3]]].forEach(function (T) {
+      ctx.fillStyle = T[4]; ctx.beginPath(); ctx.moveTo(T[0], T[1] - bob); ctx.quadraticCurveTo(T[0] - 3.4, T[1] - 2, T[2], T[3] - bob);
+      ctx.quadraticCurveTo(T[0] - 1.2, T[1] - 4.2, T[0] + 1.4, T[1] - 1 - bob); ctx.closePath(); ctx.fill();
+    });
+    ctx.save(); if (pecking) { ctx.translate(0, -5); ctx.rotate(.22 + pk * .06); ctx.translate(0, 5); }
+    // الجسم
+    g = ctx.createLinearGradient(0, -11, 0, -3); g.addColorStop(0, cp[0]); g.addColorStop(.55, cp[0]); g.addColorStop(1, cp[1]);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-7.4, -10.2 - bob);
+    ctx.bezierCurveTo(-6.8, -7.4 - bob, -6, -4.9 - bob, -3, -3.7 - bob); ctx.bezierCurveTo(-.4, -2.7 - bob, 3.6, -3.2 - bob, 4.8, -5.6 - bob);
+    ctx.bezierCurveTo(5.8, -7.6 - bob, 5, -9 - bob, 3.6, -9.8 - bob); ctx.bezierCurveTo(1.6, -10.5 - bob, -1.6, -9.9 - bob, -4, -9.5 - bob);
+    ctx.bezierCurveTo(-5.4, -9.3 - bob, -6.6, -10.2 - bob, -7.4, -10.2 - bob); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = .4; ctx.stroke();
+    // ريش الصدر (حروف صغيرة)
+    ctx.strokeStyle = 'rgba(0,0,0,.14)'; ctx.lineWidth = .35; ctx.beginPath();
+    for (i = 0; i < 9; i++) { var fx = 1 + rnd(sd, i) * 3.2, fy = -8.2 + rnd(sd, 9 + i) * 3.6 - bob; ctx.moveTo(fx - .7, fy); ctx.quadraticCurveTo(fx, fy + .9, fx + .7, fy); }
+    ctx.stroke();
+    // الجناح
+    g = ctx.createLinearGradient(0, -9, 0, -4.6); g.addColorStop(0, cp[2]); g.addColorStop(1, cp[1]);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(1.4, -8.8 - bob); ctx.bezierCurveTo(-1.6, -9.3 - bob, -5, -8.4 - bob, -7, -6.6 - bob);
+    ctx.bezierCurveTo(-5, -4.8 - bob, -1.4, -4.5 - bob, .6, -5.8 - bob); ctx.bezierCurveTo(2, -6.8 - bob, 2.2, -8 - bob, 1.4, -8.8 - bob); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = .4; ctx.beginPath();
+    for (i = 0; i < 5; i++) { ctx.moveTo(.6 - i * 1.3, -8.2 - bob + i * .15); ctx.lineTo(-1.2 - i * 1.3, -5.6 - bob + i * .12); } ctx.stroke();
+    if (h.col === 2) { ctx.fillStyle = 'rgba(90,200,150,.25)'; ctx.beginPath(); ell(-2.8, -8.4 - bob, 3.2, .8, .1); ctx.fill(); }
+    ctx.restore();
+    // الرقبة والرأس
+    var nx0 = 3.4, ny0 = -8.4 - bob;
+    seg([nx0, ny0], [hdx - .6, hdy + 1.2], 3.6, 2.5, cp[1]); seg([nx0 - .1, ny0 - .4], [hdx - .8, hdy + .9], 3, 2.1, cp[0]);
+    fe(hdx, hdy, 2.1, 1.9, 0, cp[0]);
+    // العرف والدلاية
+    ctx.fillStyle = '#d6302a'; ctx.beginPath(); ctx.moveTo(hdx - 1.6, hdy - 1.2); ctx.quadraticCurveTo(hdx - 2.2, hdy - 3.6, hdx - 1, hdy - 3); ctx.quadraticCurveTo(hdx - .6, hdy - 4.4, hdx + .2, hdy - 3.2);
+    ctx.quadraticCurveTo(hdx + .9, hdy - 4.2, hdx + 1.3, hdy - 2.6); ctx.quadraticCurveTo(hdx + 1.9, hdy - 3, hdx + 1.6, hdy - 1.2); ctx.closePath(); ctx.fill();
+    fe(hdx + 1.5, hdy + 1.7, .7, 1.1, 0, '#c42a24');
+    poly(ctx, [[hdx + 1.8, hdy - .5], [hdx + 3.8, hdy + .3], [hdx + 1.8, hdy + 1]], '#eba833'); fe(hdx + 2.2, hdy + .2, .9, .25, 0, 'rgba(0,0,0,.2)');
+    if (blink) ln(ctx, [hdx + .3, hdy - .3], [hdx + 1.1, hdy - .3], '#111', .4); else { fe(hdx + .7, hdy - .4, .55, .55, 0, '#e8a020'); fe(hdx + .75, hdy - .4, .32, .32, 0, '#111'); fe(hdx + .6, hdy - .6, .12, .12, 0, '#fff'); }
     ctx.restore();
   }
-  var GCOAT = [['#ece5d6', '#cfc6b2', '#b7a98a'], ['#8d5d37', '#6e4425', '#3b2414'], ['#37312d', '#24201d', '#c9c2b4'], ['#cfa97a', '#a8844f', '#f1e8d8']];
+
+  /* ---------- الماعز ---------- */
+  var GCOAT = [['#efe8d8', '#c9bfa8', '#b99a68'], ['#94603a', '#6b4224', '#2e1c10'], ['#3b3531', '#252120', '#d8d0c0'], ['#d1ab7c', '#a98450', '#f4ecdc']];
+  function goatPath() {
+    ctx.beginPath(); ctx.moveTo(-6.7, -8.4); ctx.bezierCurveTo(-6.9, -10.9, -4.6, -11.7, -2, -11.3); ctx.bezierCurveTo(.6, -10.9, 2.6, -11.3, 4.4, -11.5);
+    ctx.bezierCurveTo(6.5, -11.5, 7.3, -9.9, 7.1, -8.2); ctx.bezierCurveTo(6.9, -6.4, 5.2, -5.1, 3.4, -5.1); ctx.bezierCurveTo(1, -4.7, -2, -4.8, -4.2, -5.3);
+    ctx.bezierCurveTo(-6, -5.8, -6.7, -7, -6.7, -8.4); ctx.closePath();
+  }
   function drawGoat(h) {
-    var q = px(h.x, h.z, ELEV), mv = h.peck <= 0 && h.t <= 0, sw = mv ? Math.sin(h.ph) * 1.4 : 0, gr = h.peck > 0, cc = GCOAT[h.col], g, hx = gr ? 8.6 : 7.4, hy = gr ? -4.2 : -12.8 - (mv ? Math.abs(Math.sin(h.ph)) * .5 : 0);
-    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.4 * h.fx, 1.4);
-    ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(0, .8, 7.8, 2.1, 0, 0, 7); ctx.fill();
-    ctx.lineCap = 'round';
-    ln(ctx, [-3.9, -4.4], [-3.9 - sw, -.3], cc[2], 1.5); ln(ctx, [3.3, -4.4], [3.3 - sw, -.3], cc[2], 1.5);     // الأرجل البعيدة
-    g = ctx.createLinearGradient(0, -11, 0, -3); g.addColorStop(0, cc[0]); g.addColorStop(1, cc[1]);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, -7.2, 6.6, 3.6, 0, 0, 7); ctx.fill();                    // الجسم
-    if (h.col === 0 || h.col === 3) { ctx.fillStyle = cc[2]; ctx.beginPath(); ctx.ellipse(-1.8, -7.6, 2.5, 1.6, .3, 0, 7); ctx.fill(); }
-    if (h.col === 2) { ctx.fillStyle = cc[2]; ctx.beginPath(); ctx.ellipse(1.5, -5.4, 2.3, 1.3, 0, 0, 7); ctx.fill(); }
-    ln(ctx, [-2.6, -4.6], [-2.6 + sw, -.3], cc[1], 1.6); ln(ctx, [4.4, -4.6], [4.4 + sw, -.3], cc[1], 1.6);   // الأرجل القريبة
-    ctx.fillStyle = '#26211d'; [[-2.6 + sw, -.3], [4.4 + sw, -.3], [-3.9 - sw, -.3], [3.3 - sw, -.3]].forEach(function (p) { ctx.fillRect(p[0] - .8, p[1] - .3, 1.6, 1.1); });
-    poly(ctx, [[-6.3, -9], [-8.2, -11.4], [-6.9, -7.4]], cc[1]);                                                  // الذيل
-    ctx.strokeStyle = cc[0]; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(4.8, -8.8); ctx.quadraticCurveTo(hx - 1, hy + 4.5, hx - .6, hy + .6); ctx.stroke();   // الرقبة
-    ctx.fillStyle = cc[0]; ctx.beginPath(); ctx.ellipse(hx, hy, 2.6, 1.8, gr ? .7 : .25, 0, 7); ctx.fill();         // الرأس
-    ctx.fillStyle = cc[2]; ctx.beginPath(); ctx.ellipse(hx + 1.8, hy + .7, 1.2, .9, 0, 0, 7); ctx.fill();           // الفم
-    poly(ctx, [[hx - 1.6, hy + 1.4], [hx - .4, hy + 4], [hx + .2, hy + 1.6]], cc[2]);                             // اللحية
-    poly(ctx, [[hx - 1.6, hy - .6], [hx - 4, hy + .4], [hx - 2, hy + 1.2]], cc[1]);                               // الأذن
-    ctx.strokeStyle = '#d8cfb8'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(hx - .6, hy - 1.3); ctx.quadraticCurveTo(hx - 2.2, hy - 5, hx - 4.8, hy - 4.2); ctx.stroke();   // القرن
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(hx + .6, hy - .4, .45, 0, 7); ctx.fill();
+    var sd = h.sd || (h.sd = 1 + Math.random() * 97), q = px(h.x, h.z, ELEV), mv = h.peck <= 0 && h.t <= 0, gr = h.peck > 0, cc = GCOAT[h.col % 4], ph = h.ph, g,
+        a1 = mv ? Math.sin(ph) * 1.3 : 0, a2 = -a1, c1 = mv ? Math.max(0, Math.cos(ph)) * 1.1 : 0, c2 = mv ? Math.max(0, -Math.cos(ph)) * 1.1 : 0,
+        hx = gr ? 9.6 : 9.2, hy = gr ? -4.8 : -12.8 - (mv ? Math.abs(Math.sin(ph)) * .4 : Math.sin(time * 1.1 + sd) * .15), tl = gr ? 1 : .22,
+        chew = gr ? 0 : Math.max(0, Math.sin(time * 5 + sd * 3)) * (h.t > 0 ? .5 : 0), earT = Math.sin(time * 3.2 + sd * 7) > .94 ? .6 : 0;
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.42 * h.fx, 1.42); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    groundShadow(7.4, 1.9);
+    limb([-4.8, -6.4], [-5.5 + a1 * .5, -3.2], [-4.8 + a1, -.4 - c1], 2.5, 1.3, 1, cc[1], '#1c1815');
+    limb([4.6, -6.4], [4.8 + a2 * .5, -3.2], [4.9 + a2, -.4 - c2], 2.1, 1.2, 1, cc[1], '#1c1815');
+    // الذيل
+    poly(ctx, [[-6.4, -10.2], [-8.2 - Math.sin(time * 6 + sd) * .3, -12.6], [-5.4, -11.2]], cc[1]);
+    // الجسم
+    g = ctx.createLinearGradient(0, -12, 0, -4.8); g.addColorStop(0, cc[0]); g.addColorStop(.6, cc[0]); g.addColorStop(1, cc[1]);
+    goatPath(); ctx.fillStyle = g; ctx.fill();
+    ctx.save(); goatPath(); ctx.clip();
+    if (h.col === 0 || h.col === 3) { fe(-2.2, -8, 3, 1.9, .3, cc[2]); fe(2.4, -9.6, 1.6, 1, 0, cc[2]); }
+    if (h.col === 1) { fe(0, -11, 7, 1.2, 0, cc[2]); }
+    if (h.col === 2) { fe(1.6, -5.6, 3, 1.5, 0, cc[2]); fe(-4.8, -9, 1.4, 1.6, 0, cc[2]); }
+    g = ctx.createLinearGradient(0, -12, 0, -4.8); g.addColorStop(0, 'rgba(255,255,255,.25)'); g.addColorStop(.4, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.3)'); ctx.fillStyle = g; ctx.fillRect(-8, -13, 16, 9);
+    ctx.strokeStyle = 'rgba(0,0,0,.14)'; ctx.lineWidth = .45; ctx.beginPath(); ctx.moveTo(-2.6, -10.6); ctx.quadraticCurveTo(-4, -8, -3.2, -5.6); ctx.moveTo(3, -10.6); ctx.quadraticCurveTo(4, -8.4, 3.4, -5.8); ctx.stroke();
+    hairStrokes(sd, 22, -6, -11, 12, 5, 'rgba(0,0,0,.08)', 1);
+    ctx.restore();
+    limb([-3.2, -6.6], [-3.9 + a2 * .5, -3.2], [-3.2 + a2, -.4 - c2], 2.7, 1.4, 1.1, cc[0], '#1c1815');
+    limb([5.6, -6.6], [5.8 + a1 * .5, -3.2], [5.9 + a1, -.4 - c1], 2.3, 1.3, 1.1, cc[0], '#1c1815');
+    // الرقبة
+    seg([4.2, -9.8], [hx - 1.2, hy + .6], 3.9, 2.5, cc[1]); seg([4.2, -10.2], [hx - 1.3, hy + .2], 3.3, 2.1, cc[0]);
+    // الرأس
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(tl);
+    ctx.strokeStyle = '#ddd2b8'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(-.4, -1.4); ctx.quadraticCurveTo(-2.4, -5.4, -5.6, -4.2); ctx.stroke();   // القرن
+    ctx.strokeStyle = '#a79c82'; ctx.lineWidth = .35; ctx.beginPath(); for (var ri = 0; ri < 4; ri++) { var rt = .2 + ri * .2; ctx.moveTo(-.4 - 2.9 * rt, -1.4 - 3 * rt); ctx.lineTo(-.4 - 2.9 * rt - .3, -1.4 - 3 * rt + .8); } ctx.stroke();
+    ctx.fillStyle = cc[0]; ctx.beginPath(); ctx.moveTo(-2.3, -1.4); ctx.bezierCurveTo(-1, -2.4, 1.6, -2.2, 3, -1.2); ctx.bezierCurveTo(4.1, -.6, 4.5, .5, 4.1, 1.2);
+    ctx.bezierCurveTo(3.6, 2, 1.6, 2, .2, 1.8); ctx.bezierCurveTo(-1.4, 1.6, -2.4, .6, -2.3, -1.4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = .35; ctx.stroke();
+    fe(3.6, .5, 1.1, .85, 0, cc[2] === '#d8d0c0' ? '#463d36' : cc[2]); fe(4.2, .1, .3, .22, 0, '#1b1412');
+    poly(ctx, [[.4 + chew * .3, 1.6], [1.6, 4.8 + chew], [2.4, 1.8]], h.col === 2 ? '#d8d0c0' : cc[2]);                                     // اللحية
+    ctx.fillStyle = cc[1]; ctx.beginPath(); ctx.moveTo(-1.3, -.6 - earT); ctx.quadraticCurveTo(-4.2, -1.2 - earT * 2, -5.3, .9 + earT); ctx.quadraticCurveTo(-3, 1.1, -1, .5); ctx.closePath(); ctx.fill();   // الأذن
+    fe(.8, -.5, .75, .6, 0, '#e8c648'); ctx.fillStyle = '#17110c'; ctx.fillRect(.45, -.65, .7, .26); fe(.6, -.8, .15, .15, 0, '#fff');
+    ctx.restore();
+    ctx.restore();
+  }
+
+  /* ---------- البقر والجاموس ---------- */
+  function bovPath(k) {
+    ctx.beginPath(); ctx.moveTo(-10.4, -10.4 - k * .4);
+    ctx.bezierCurveTo(-10.6, -13.4, -7.6, -14.8, -4.4, -14.2 - k * .3); ctx.bezierCurveTo(-1.6, -13.6, 2, -14, 5.6, -14.6 - k * 1.1);
+    ctx.bezierCurveTo(8.4, -14.8 - k * .8, 10.8, -12.8, 10.8, -9.8); ctx.bezierCurveTo(10.8, -7.4, 9.2, -5.6, 6.6, -5.5);
+    ctx.bezierCurveTo(3, -5, -1, -4.6 + k * .2, -4.6, -5.5); ctx.bezierCurveTo(-7.6, -6, -10.2, -7.2, -10.4, -10.4 - k * .4); ctx.closePath();
+  }
+  function drawBovine(h, buff) {
+    var sd = h.sd || (h.sd = 1 + Math.random() * 97), q = px(h.x, h.z, ELEV), mv = h.peck <= 0 && h.t <= 0, gr = h.peck > 0, ph = h.ph, i, g,
+        a1 = mv ? Math.sin(ph) * 1.7 : 0, a2 = -a1, c1 = mv ? Math.max(0, Math.cos(ph)) * 1.6 : 0, c2 = mv ? Math.max(0, -Math.cos(ph)) * 1.6 : 0,
+        sc = (buff ? 1.58 : 1.5) * (.94 + rnd(sd, 1) * .12), k = buff ? 1 : 0, kr = rnd(sd, 2), kind = buff ? 3 : kr < .7 ? 0 : kr < .88 ? 1 : 2,
+        pal = buff ? ['#68635b', '#34312d', '#1d1b19'] : kind === 0 ? ['#f7f4ed', '#cfc7b6', '#27221f'] : kind === 1 ? ['#f5f0e5', '#cdbfa6', '#8b5a34'] : ['#bd8953', '#8a5d34', '#4a2e18'],
+        hoof = '#15110e', mud = buff ? 'rgba(122,100,66,.42)' : 0, tw = Math.sin(time * 2.2 + sd * 3) * (mv ? 1.3 : 2.4),
+        hx = gr ? 12.8 : 13.2, hy = gr ? -4.8 : (buff ? -9 : -10.4) + (mv ? Math.sin(ph * 2) * .45 : Math.sin(time * .9 + sd) * .22), tl = gr ? 1 : (buff ? .6 : .4),
+        earT = Math.sin(time * 2.6 + sd * 9) > .93 ? .9 : 0, legC = kind === 2 ? pal[0] : buff ? pal[1] : pal[0];
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(sc * h.fx, sc); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    groundShadow(11.8, 2.7);
+    // الأرجل البعيدة
+    var LF = 1.5, fl = buff ? '#262321' : pal[1];
+    limb([-8.4, -10.4], [-9.6 + a1 * .5, -5.2], [-8.8 + a1, -.5 - c1], 3.8, 2, 1.5, fl, hoof, mud);
+    limb([3.9, -10.4], [4 + a2 * .5, -5], [4.1 + a2, -.5 - c2], 3, 1.9, 1.5, fl, hoof, mud);
+    // الأرجل القريبة (ترسم قبل الجسم حتى يغطي الجسم أعلاها)
+    limb([-6.4, -10.6], [-7.6 + a2 * .5, -5.3], [-6.8 + a2, -.5 - c2], 4.1, 2.1, 1.6, legC, hoof, mud);
+    limb([6.3, -10.6], [6.4 + a1 * .5, -5.1], [6.6 + a1, -.5 - c1], 3.3, 2.1, 1.6, legC, hoof, mud);
+    ctx.translate(0, -LF);
+    // الرقبة
+    seg([6.6, -11.8], [hx - 1.8, hy + .5], buff ? 8 : 7.2, buff ? 5.6 : 5, pal[1]);
+    seg([6.6, -12.4], [hx - 2, hy - .1], buff ? 6.6 : 6, buff ? 4.6 : 4.2, pal[0]);
+    if (!buff) { ctx.fillStyle = pal[1]; ctx.beginPath(); ctx.moveTo(9, -8.4); ctx.quadraticCurveTo(9.8, -6.4, 8.4, -5.6); ctx.quadraticCurveTo(8, -7.2, 7.2, -8.2); ctx.closePath(); ctx.fill(); }   // غبغب
+    // الجسم
+    g = ctx.createLinearGradient(0, -15.5, 0, -4.8); g.addColorStop(0, pal[0]); g.addColorStop(.55, pal[0]); g.addColorStop(1, pal[1]);
+    bovPath(k); ctx.fillStyle = g; ctx.fill();
+    ctx.save(); bovPath(k); ctx.clip();
+    if (kind < 2) {                                             // بقع هولشتاين / بنية: شكل مختلف لكل بقرة
+      ctx.fillStyle = pal[2]; ctx.beginPath();
+      for (i = 0; i < 6; i++) {
+        var cx = -9 + rnd(sd, 10 + i) * 18, cy = -14 + rnd(sd, 20 + i) * 7.5, rx = 1.8 + rnd(sd, 30 + i) * 3.6, ry = 1.3 + rnd(sd, 40 + i) * 2.8, rt = rnd(sd, 50 + i) * 3;
+        ell(cx, cy, rx, ry, rt); ell(cx + rx * .55, cy + ry * .45, rx * .62, ry * .8, rt + .8);
+      }
+      ctx.fill();
+    } else if (kind === 2) { fe(0, -14, 10, 2.6, 0, 'rgba(90,50,20,.28)'); }
+    g = ctx.createLinearGradient(0, -15.5, 0, -4.8);
+    g.addColorStop(0, 'rgba(255,255,255,' + (buff ? .12 : .26) + ')'); g.addColorStop(.35, 'rgba(255,255,255,0)'); g.addColorStop(.7, 'rgba(0,0,0,.06)'); g.addColorStop(1, 'rgba(0,0,0,.36)');
+    ctx.fillStyle = g; ctx.fillRect(-12, -17, 24, 13);
+    fe(-7.8, -9, 3.2, 4.6, .2, 'rgba(255,255,255,' + (buff ? .05 : .12) + ')');                               // لمعة الفخذ
+    ctx.strokeStyle = 'rgba(0,0,0,.1)'; ctx.lineWidth = .5; ctx.beginPath(); ctx.moveTo(-4.8, -12.8); ctx.quadraticCurveTo(-6.4, -9.4, -5.4, -6); ctx.moveTo(4.2, -12.6); ctx.quadraticCurveTo(5.8, -9.6, 4.8, -6.6);
+    for (i = 0; i < 4; i++) { ctx.moveTo(-2 + i * 1.3, -11.6 + i * .2); ctx.quadraticCurveTo(-1.2 + i * 1.3, -9.4, -2.2 + i * 1.3, -7.6); } ctx.stroke();                     // أضلاع خفيفة
+    if (buff) { hairStrokes(sd, 30, -10, -14, 20, 8, 'rgba(0,0,0,.14)', 1.2); hairStrokes(sd + 3, 18, -10, -14, 20, 6, 'rgba(255,255,255,.05)', 1.2); }
+    ctx.restore();
+    bovPath(k); ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = .55; ctx.stroke();
+    if (!buff) {                                                 // الضرع
+      fe(-3.8, -5.1, 2.4, 1.5, 0, '#f0b4aa'); ctx.fillStyle = '#d88c86'; ctx.fillRect(-5, -4.3, .7, 1.2); ctx.fillRect(-3.7, -4.3, .7, 1.3); ctx.fillRect(-2.5, -4.3, .7, 1.2);
+    }
+    // الذيل
+    ctx.strokeStyle = pal[1]; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-10.1, -11.8); ctx.quadraticCurveTo(-12.6 - tw * .3, -9.4, -11.9 + tw * .5, -3.8); ctx.stroke();
+    fe(-11.9 + tw * .5, -2.9, 1, 2.1, tw * .05, kind === 2 ? '#4a2e18' : pal[2]);
+    // الرأس
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(tl);
+    if (buff) {                                                  // قرون الجاموس الكبيرة المعكوفة للخلف
+      ctx.strokeStyle = '#25221f'; ctx.lineWidth = 2.1; ctx.beginPath(); ctx.moveTo(-1.2, -2.2); ctx.quadraticCurveTo(-4.6, -5.8, -8.4, -2.6); ctx.stroke();
+      ctx.strokeStyle = '#6f685c'; ctx.lineWidth = .6; ctx.beginPath(); ctx.moveTo(-1.6, -2.9); ctx.quadraticCurveTo(-4.6, -6, -7.8, -3.2); ctx.stroke();
+    } else { ctx.fillStyle = '#efe6cf'; ctx.beginPath(); ctx.moveTo(-1.8, -2.6); ctx.quadraticCurveTo(-2.4, -4.8, -.8, -5); ctx.quadraticCurveTo(-1, -3.6, -.6, -2.6); ctx.closePath(); ctx.fill(); }
+    g = ctx.createLinearGradient(0, -3.4, 0, 3.4); g.addColorStop(0, buff ? '#5a554d' : pal[0]); g.addColorStop(1, buff ? '#2c2926' : pal[1]);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-3.2, -1.9); ctx.bezierCurveTo(-2, -3.5, 1.6, -3.3, 3.9, -1.6); ctx.bezierCurveTo(5.5, -.8, 6.6, .2, 6.5, 1.5);
+    ctx.bezierCurveTo(6.3, 2.8, 4.6, 3.3, 2.8, 3.1); ctx.bezierCurveTo(.4, 3, -2.6, 2.7, -3.2, .5); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = .4; ctx.stroke();
+    if (kind < 2 && rnd(sd, 6) > .3) { ctx.save(); ctx.clip(); fe(-.6, -1.4, 3, 2.2, 0, pal[2]); ctx.restore(); }
+    if (buff) { fe(5.4, 1.2, 1.9, 1.7, 0, '#37332f'); fe(5, .5, 1, .6, 0, 'rgba(255,255,255,.1)'); } else fe(5.4, 1.3, 1.9, 1.7, 0, '#efb2a8');
+    fe(6.3, .6, .42, .3, 0, buff ? '#0f0d0c' : '#5a2d28'); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = .35; ctx.beginPath(); ctx.moveTo(6.2, 2.5); ctx.lineTo(4, 2.8); ctx.stroke();
+    ctx.fillStyle = buff ? '#2d2a27' : pal[1]; ctx.beginPath(); ctx.moveTo(-2.3, -1.4 - earT); ctx.quadraticCurveTo(-5.8, -2.8 - earT * 2, -6.8, -.6 + earT); ctx.quadraticCurveTo(-4.4, .2, -2.1, -.2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = buff ? '#1a1816' : '#e9a69c'; ctx.beginPath(); ctx.moveTo(-3, -1.1 - earT); ctx.quadraticCurveTo(-5.2, -2 - earT * 2, -5.9, -.7 + earT); ctx.quadraticCurveTo(-4.2, -.3, -2.8, -.5); ctx.closePath(); ctx.fill();
+    fe(.9, -.9, 1, .85, 0, 'rgba(0,0,0,.16)'); fe(.9, -.9, .62, .52, 0, '#120d0a'); fe(1.1, -1.12, .2, .2, 0, '#fff');
+    ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = .3; ctx.beginPath(); ctx.moveTo(.1, -1.5); ctx.lineTo(1.7, -1.5); ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+  }
+
+  /* ---------- الغنم ---------- */
+  var SHEEPF = ['#3d322c', '#5a4538', '#d9cdb7'];
+  function drawSheep(h) {
+    var sd = h.sd || (h.sd = 1 + Math.random() * 97), q = px(h.x, h.z, ELEV), mv = h.peck <= 0 && h.t <= 0, gr = h.peck > 0, ph = h.ph, i, p, g,
+        a1 = mv ? Math.sin(ph) * 1.3 : 0, a2 = -a1, c1 = mv ? Math.max(0, Math.cos(ph)) * 1 : 0, c2 = mv ? Math.max(0, -Math.cos(ph)) * 1 : 0,
+        fc = SHEEPF[Math.floor(rnd(sd, 3) * 3)], dark = fc !== SHEEPF[2], sc = 1.42 * (.93 + rnd(sd, 1) * .14), tone = rnd(sd, 4),
+        sh = tone > .7 ? '#d4c7a6' : '#cdc5b0', mid = tone > .7 ? '#f1e8cf' : '#efeadb',
+        hx = gr ? 9.8 : 8.6, hy = gr ? -3.8 : -8.6 - (mv ? Math.abs(Math.sin(ph)) * .4 : Math.sin(time * 1 + sd) * .15), tl = gr ? .95 : .28,
+        earT = Math.sin(time * 3 + sd * 7) > .94 ? .7 : 0, P = [];
+    for (i = 0; i < 16; i++) {
+      var ring = i < 10, ang = i / 10 * TAU + rnd(sd, i) * .5;
+      P.push(ring ? [Math.cos(ang) * 5.3, -8.3 + Math.sin(ang) * 3.1, 2.5 + rnd(sd, 20 + i) * 1.4] : [(rnd(sd, 60 + i) - .5) * 8, -8.2 + (rnd(sd, 80 + i) - .5) * 3.4, 3 + rnd(sd, 90 + i) * 1.2]);
+    }
+    P.sort(function (u, v) { return u[1] - v[1]; });
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(sc * h.fx, sc); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    groundShadow(8.4, 2.1);
+    limb([-3.4, -5.4], [-3.6 + a1 * .5, -2.8], [-3.4 + a1, -.3 - c1], 1.8, 1.2, .95, '#3d322c', '#1c1612');
+    limb([3.4, -5.4], [3.6 + a2 * .5, -2.8], [3.5 + a2, -.3 - c2], 1.8, 1.2, .95, '#3d322c', '#1c1612');
+    fe(0, -5.4, 6.8, 2.2, 0, '#a9a08a');                                                       // ظل تحت الصوف
+    for (i = 0; i < P.length; i++) {                                                           // كتل صوف مجعّدة
+      p = P[i]; fe(p[0], p[1] + .3, p[2], p[2] * .94, 0, sh); fe(p[0] - .2, p[1] - .15, p[2] * .86, p[2] * .8, 0, mid);
+      fe(p[0] - p[2] * .25, p[1] - p[2] * .32, p[2] * .36, p[2] * .28, 0, 'rgba(255,255,255,.75)');
+    }
+    limb([-2.4, -5.2], [-2.6 + a2 * .5, -2.7], [-2.4 + a2, -.3 - c2], 2, 1.3, 1, '#2f2620', '#1c1612');
+    limb([4.5, -5.2], [4.7 + a1 * .5, -2.7], [4.6 + a1, -.3 - c1], 2, 1.3, 1, '#2f2620', '#1c1612');
+    fe(-7.1, -8, 1.9, 1.7, 0, mid); fe(-7.3, -8.3, .7, .6, 0, '#fff');                        // ذيل صوفي
+    seg([5.4, -8.2], [hx - 1.4, hy + .6], 3.6, 2.6, fc);
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(tl);
+    ctx.fillStyle = dark ? '#2d241f' : '#bfb29a'; ctx.beginPath(); ctx.moveTo(-.8, -.4); ctx.quadraticCurveTo(-3.6 - earT, -1.2 - earT * 2, -4.8, .9 + earT); ctx.quadraticCurveTo(-2.4, 1.6, -.6, .9); ctx.closePath(); ctx.fill();   // الأذن
+    g = ctx.createLinearGradient(0, -2.6, 0, 2.2); g.addColorStop(0, fc); g.addColorStop(1, dark ? '#2a211c' : '#b7a98f');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-1.8, -1.6); ctx.bezierCurveTo(-.4, -2.8, 2, -2.4, 3.6, -1); ctx.bezierCurveTo(4.8, -.2, 5, 1, 4.4, 1.6);
+    ctx.bezierCurveTo(3.4, 2.3, 1, 2.3, -.4, 2); ctx.bezierCurveTo(-1.8, 1.6, -2.1, -.4, -1.8, -1.6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = .35; ctx.stroke();
+    fe(4.2, .8, .9, .7, 0, dark ? '#7a6354' : '#e0a79c'); fe(4.5, .5, .25, .2, 0, '#1b1412');
+    fe(-.6, -2.1, 1.7, 1.3, 0, mid); fe(-.8, -2.4, .7, .5, 0, '#fff');                        // خصلة صوف على الجبين
+    fe(1.2, -.5, .75, .6, 0, '#e3cd7a'); fe(1.25, -.5, .22, .5, 0, '#120d0a'); fe(1.1, -.75, .15, .15, 0, '#fff');
+    ctx.restore();
+    ctx.restore();
+  }
+
+  /* ---------- النعامة ---------- */
+  function drawOstrich(h) {
+    var sd = h.sd || (h.sd = 1 + Math.random() * 97), q = px(h.x, h.z, ELEV), mv = h.peck <= 0 && h.t <= 0, gr = h.peck > 0, ph = h.ph, i, g,
+        a1 = mv ? Math.sin(ph) * 3.4 : 0, a2 = -a1, c1 = mv ? Math.max(0, Math.cos(ph)) * 3 : 0, c2 = mv ? Math.max(0, -Math.cos(ph)) * 3 : 0,
+        bob = mv ? Math.abs(Math.sin(ph)) * .5 : Math.sin(time * 1.5 + sd) * .15, lc = '#e2bfae', lcs = '#c39d8c',
+        hx = gr ? 16.4 : 12.8 + (mv ? Math.sin(ph) * .6 : Math.sin(time * .8 + sd) * .5), hy = gr ? -3.6 : -35.6 + (mv ? Math.sin(ph * 2) * .7 : 0),
+        sway = Math.sin(time * 1.2 + sd) * .6, blink = Math.sin(time * .8 + sd * 4) > .985;
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.55 * h.fx, 1.55); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    groundShadow(10.5, 2.7);
+    function ostLeg(sw, lf, col, w) {
+      var hip = [1 + sw * .05, -14 - bob], knee = [2.2 + sw * .55, -8.2 - lf * .6], ank = [.6 + sw * .85, -2.4 - lf], ft = [1 + sw, -.5 - lf];
+      seg(hip, knee, w * 1.55, w * 1.15, col); seg(knee, ank, w * 1.1, w * .8, col); seg(ank, ft, w * .8, w * .8, col);
+      ctx.strokeStyle = col; ctx.lineWidth = w * .75; ctx.beginPath(); ctx.moveTo(ft[0], ft[1]); ctx.lineTo(ft[0] + 4.6, ft[1] + .1); ctx.moveTo(ft[0] + .2, ft[1]); ctx.lineTo(ft[0] + 2.6, ft[1] + .4); ctx.stroke();
+      fe(ft[0] + 4.9, ft[1] + .1, .8, .55, 0, '#6e5a4c');
+    }
+    ostLeg(a1, c1, lcs, 2.1);                                                                       // الساق البعيدة
+    // ريش الذيل الأبيض
+    for (i = 0; i < 6; i++) {
+      var tx = -7.4 - rnd(sd, i) * 1.4, ty = -19 + i * 1.1 - bob, wv = Math.sin(time * 1.6 + i + sd) * .5;
+      ctx.fillStyle = i % 2 ? '#f4f0e6' : '#fffdf6'; ctx.beginPath(); ctx.moveTo(tx + 3, ty); ctx.quadraticCurveTo(tx - 3, ty - 3 - wv, tx - 6.4 - rnd(sd, 9 + i) * 2, ty - 4 + i * .7 + wv);
+      ctx.quadraticCurveTo(tx - 3, ty + 1.6, tx + 3, ty + 1.8); ctx.closePath(); ctx.fill();
+    }
+    // الجسم الأسود الزغبي
+    g = ctx.createRadialGradient(-2, -22, 1, 0, -17, 11); g.addColorStop(0, '#46403b'); g.addColorStop(.6, '#1f1b19'); g.addColorStop(1, '#0d0b0a');
+    ctx.fillStyle = g; ctx.beginPath();
+    ell(0, -17.5 - bob, 8.8, 6.4, -.08);
+    for (i = 0; i < 12; i++) { var an = i / 12 * TAU; ell(Math.cos(an) * 8.2, -17.5 - bob + Math.sin(an) * 5.8, 2.6, 2.2, an); }          // حافة زغبية
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = .5; ctx.beginPath();
+    for (i = 0; i < 16; i++) { var fx = -7 + rnd(sd, 40 + i) * 14, fy = -21 + rnd(sd, 60 + i) * 7 - bob; ctx.moveTo(fx, fy); ctx.quadraticCurveTo(fx - 1.4, fy + 1.4, fx - 2.4, fy + 3); } ctx.stroke();
+    // الجناح الأبيض
+    g = ctx.createLinearGradient(0, -21, 0, -12); g.addColorStop(0, '#fbf8ef'); g.addColorStop(1, '#d9d3c1');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(4.4, -20.4 - bob); ctx.bezierCurveTo(1, -22.2 - bob, -5, -21 - bob, -8, -17.4 - bob);
+    for (i = 0; i < 6; i++) ctx.quadraticCurveTo(-7.4 + i * 2.1, -12 - bob + (i % 2) * .4, -5.8 + i * 2.1, -14 - bob);
+    ctx.bezierCurveTo(5.4, -15.4 - bob, 6, -18.4 - bob, 4.4, -20.4 - bob); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(110,100,80,.2)'; ctx.lineWidth = .4; ctx.beginPath();
+    for (i = -2; i <= 3; i++) { ctx.moveTo(i * 1.9 - 1.2, -17.4 - bob); ctx.quadraticCurveTo(i * 1.9 - 2, -15.8 - bob, i * 1.9 - 2.6, -13.6 - bob); } ctx.stroke();
+    ostLeg(a2, c2, lc, 2.3);                                                                        // الساق القريبة
+    // الرقبة الطويلة (منحنى S) + زغب
+    var n0 = [5.8, -21 - bob], n2 = [hx - 1 + sway * .6, hy + 3.2], n1 = gr ? [(n0[0] + n2[0]) / 2 + 2.2, (n0[1] + n2[1]) / 2 - 2] : [hx - 4 + sway, (hy + n0[1]) * .55];
+    ctx.strokeStyle = lcs; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(n0[0], n0[1]); ctx.bezierCurveTo(n0[0] + 3.2, n0[1] - 4, n1[0] - 1.6, n1[1] + 4, n1[0], n1[1]);
+    ctx.bezierCurveTo(n1[0] + 1.6, n1[1] - 3, n2[0] - 2, n2[1] + 2, n2[0], n2[1]); ctx.stroke();
+    ctx.strokeStyle = lc; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(n0[0] - .3, n0[1] - .6); ctx.bezierCurveTo(n0[0] + 2.9, n0[1] - 4.4, n1[0] - 1.9, n1[1] + 3.6, n1[0] - .3, n1[1]); ctx.stroke();
+    ctx.strokeStyle = 'rgba(80,70,60,.45)'; ctx.lineWidth = .35; ctx.beginPath(); for (i = 0; i < 8; i++) { var t = i / 8, nxp = n0[0] + (n2[0] - n0[0]) * t + Math.sin(t * 5) * 1.4, nyp = n0[1] + (n2[1] - n0[1]) * t; ctx.moveTo(nxp - 1.4, nyp); ctx.lineTo(nxp - 2.2, nyp + .8); } ctx.stroke();
+    fe(6.2, -20.6 - bob, 2.3, 1.9, .5, '#f6f2e8');                                                    // طوق الريش الأبيض
+    // الرأس
+    ctx.save(); ctx.translate(hx + sway * .6, hy); ctx.rotate(gr ? .55 : .05);
+    fe(0, 0, 3, 2.1, 0, lc); fe(-.6, -.7, 1.7, .9, 0, 'rgba(255,255,255,.3)');
+    fe(3.1, .6, 2.3, 1, 0, '#efe0cf'); fe(5, .6, .4, .3, 0, '#8a6f60'); ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = .3; ctx.beginPath(); ctx.moveTo(1.4, 1.1); ctx.lineTo(5.2, 1.2); ctx.stroke();
+    if (blink) ln(ctx, [.3, -.5], [1.9, -.5], '#111', .5); else { fe(.9, -.5, 1, 1, 0, '#fff'); fe(1.05, -.5, .66, .66, 0, '#1a100c'); fe(.85, -.78, .22, .22, 0, '#fff'); }
+    ctx.strokeStyle = '#2a1d17'; ctx.lineWidth = .3; ctx.beginPath(); ctx.moveTo(.2, -1.4); ctx.lineTo(-.2, -2); ctx.moveTo(.9, -1.5); ctx.lineTo(.8, -2.2); ctx.moveTo(1.6, -1.4); ctx.lineTo(1.9, -2); ctx.stroke();
+    ctx.restore();
     ctx.restore();
   }
   function fenceRun(x0, z0, x1, z1) {   // سياج خشبي بين نقطتين (أعمدة + عارضتان)
@@ -1061,80 +1320,6 @@
         else { h.x += dx / d * g[3] * dt; h.z += dz / d * g[3] * dt; h.ph += dt * 5; h.fx = (dx - dz) >= 0 ? 1 : -1; }
       }
     });
-  }
-  function drawBovine(h, buff) {
-    var q = px(h.x, h.z, ELEV), mv = h.peck <= 0 && h.t <= 0, sw = mv ? Math.sin(h.ph) * 1.8 : 0, gr = h.peck > 0, g, br = mv ? Math.sin(h.ph * 2) * .25 : 0,
-        bc = buff ? ['#6a655f', '#43403c', '#1f1d1b'] : ['#f7f4ed', '#d3ccbd', '#2b2623'],
-        hx = gr ? 12 : 11, hy = gr ? -3.5 : -13.5 - (mv ? Math.abs(Math.sin(h.ph)) * .5 : 0);
-    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.5 * h.fx, 1.5); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0, .9, 12, 2.8, 0, 0, 7); ctx.fill();
-    // الأرجل البعيدة (مفصل ركبة)
-    ln(ctx, [-6, -6.5], [-5.6 - sw * .6, -3], bc[1], 2.6); ln(ctx, [-5.6 - sw * .6, -3], [-6 - sw, -.4], bc[1], 2); ln(ctx, [5.4, -6.5], [5 - sw * .6, -3], bc[1], 2.6); ln(ctx, [5 - sw * .6, -3], [5.4 - sw, -.4], bc[1], 2);
-    // الجسم: كتلة خلفية + أمامية + سنام للجاموس
-    g = ctx.createLinearGradient(0, -16, 0, -4); g.addColorStop(0, bc[0]); g.addColorStop(.6, bc[0]); g.addColorStop(1, bc[1]);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(-3.2, -9.6, 6.2, 5.6, 0, 0, 7); ctx.ellipse(3.6, -9.8, 6.6, 5.2, 0, 0, 7); ctx.ellipse(0, -9.2, 8.2, 4.6, 0, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = .7; ctx.stroke();
-    if (buff) { ctx.fillStyle = bc[0]; ctx.beginPath(); ctx.ellipse(4.6, -14.6, 3.2, 1.8, 0, 0, 7); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,255,255,' + (buff ? '.07' : '.35') + ')'; ctx.beginPath(); ctx.ellipse(-.5, -12.6, 6.5, 1.5, 0, 0, 7); ctx.fill();            // لمعة الظهر
-    ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.beginPath(); ctx.ellipse(0, -5.4, 7.5, 1.1, 0, 0, 7); ctx.fill();                                              // ظل البطن
-    if (!buff) { ctx.fillStyle = bc[2]; ctx.beginPath(); ctx.ellipse(-3.4, -11, 3.6, 2.4, .3, 0, 7); ctx.ellipse(3.8, -8.2, 2.6, 1.7, -.2, 0, 7); ctx.ellipse(-6.8, -8.5, 1.8, 1.5, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#eba7a0'; ctx.beginPath(); ctx.ellipse(-4.4, -4.6, 2.4, 1.5, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#d98a86'; ctx.fillRect(-5.6, -4, .8, 1.4); ctx.fillRect(-3.8, -4, .8, 1.4); }   // الضرع
-    // الأرجل القريبة
-    ln(ctx, [-3.2, -6.5], [-2.8 + sw * .6, -3], bc[1], 2.9); ln(ctx, [-2.8 + sw * .6, -3], [-3.2 + sw, -.4], bc[1], 2.2); ln(ctx, [7, -6.5], [6.6 + sw * .6, -3], bc[1], 2.9); ln(ctx, [6.6 + sw * .6, -3], [7 + sw, -.4], bc[1], 2.2);
-    ctx.fillStyle = '#17140f'; [[-3.2 + sw, -.4], [7 + sw, -.4], [-6 - sw, -.4], [5.4 - sw, -.4]].forEach(function (p) { ctx.fillRect(p[0] - 1.2, p[1] - .6, 2.4, 1.5); });
-    // الذيل مع خصلة
-    ln(ctx, [-9.4, -12.2], [-11.2 - br * 3, -6.2], bc[1], 1.1); ctx.fillStyle = bc[2]; ctx.beginPath(); ctx.ellipse(-11.3 - br * 3, -5, 1.1, 2, .1, 0, 7); ctx.fill();
-    // الرقبة والرأس
-    ctx.strokeStyle = bc[0]; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(7, -12.4); ctx.quadraticCurveTo(hx - 1.5, hy + 5, hx - .8, hy + .6); ctx.stroke();
-    if (!buff) { ctx.fillStyle = bc[1]; ctx.beginPath(); ctx.ellipse(8.6, -7.8, 2.2, 3.2, .5, 0, 7); ctx.fill(); }      // غبغب
-    ctx.fillStyle = bc[0]; ctx.beginPath(); ctx.ellipse(hx, hy, 4, 2.9, gr ? .8 : .22, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = .6; ctx.stroke();
-    if (!buff) { ctx.fillStyle = bc[2]; ctx.beginPath(); ctx.ellipse(hx - .6, hy - 1, 1.9, 1.3, .2, 0, 7); ctx.fill(); }
-    ctx.fillStyle = buff ? '#2b2827' : '#eab3a6'; ctx.beginPath(); ctx.ellipse(hx + 3, hy + 1, 2.1, 1.6, gr ? .6 : .1, 0, 7); ctx.fill();
-    ctx.fillStyle = '#3a1f1c'; ctx.beginPath(); ctx.arc(hx + 3.8, hy + .6, .4, 0, 7); ctx.arc(hx + 3.8, hy + 1.8, .4, 0, 7); ctx.fill();
-    poly(ctx, [[hx - 2.6, hy - .4], [hx - 6, hy + .8], [hx - 2.8, hy + 2]], bc[1]);
-    ctx.strokeStyle = buff ? '#d6cfbd' : '#efe6cf'; ctx.lineWidth = buff ? 1.8 : 1.3; ctx.beginPath();
-    if (buff) { ctx.moveTo(hx - 1.4, hy - 2); ctx.quadraticCurveTo(hx - 5.4, hy - 6, hx - 8.4, hy - 1.2); ctx.stroke(); }
-    else { ctx.moveTo(hx - 1.2, hy - 2.2); ctx.quadraticCurveTo(hx - 2.2, hy - 4.6, hx - .6, hy - 5.2); ctx.stroke(); }
-    ctx.fillStyle = '#1a1210'; ctx.beginPath(); ctx.arc(hx + .9, hy - .6, .6, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(hx + 1, hy - 1, .4, .4);
-    ctx.restore();
-  }
-  function drawSheep(h) {
-    var q = px(h.x, h.z, ELEV), mv = h.peck <= 0 && h.t <= 0, sw = mv ? Math.sin(h.ph) * 1.3 : 0, gr = h.peck > 0, i, g,
-        hx = gr ? 7.8 : 7, hy = gr ? -3.2 : -8.6 - (mv ? Math.abs(Math.sin(h.ph)) * .4 : 0);
-    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.4 * h.fx, 1.4); ctx.lineCap = 'round';
-    ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.beginPath(); ctx.ellipse(0, .8, 8.6, 2.2, 0, 0, 7); ctx.fill();
-    ln(ctx, [-3.4, -4.2], [-3.4 - sw, -.3], '#3a2f29', 1.5); ln(ctx, [3.2, -4.2], [3.2 - sw, -.3], '#3a2f29', 1.5);
-    ctx.fillStyle = '#b8ae98'; ctx.beginPath(); ctx.ellipse(0, -5.6, 6.8, 2.6, 0, 0, 7); ctx.fill();
-    [[-5.2, -7.4, 3.6], [-2.4, -9.8, 4.2], [1.8, -10, 4.4], [5, -8, 3.8], [-0.6, -6.4, 3.8], [3.6, -6, 3.2], [-4, -5.4, 3]].forEach(function (b) {
-      g = ctx.createRadialGradient(b[0] - 1.2, b[1] - 1.4, .4, b[0], b[1], b[2]); g.addColorStop(0, '#fffdf6'); g.addColorStop(1, '#d9d1bc');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b[0], b[1], b[2], 0, 7); ctx.fill(); });
-    ln(ctx, [-2.6, -4.2], [-2.6 + sw, -.3], '#2c2420', 1.6); ln(ctx, [4.6, -4.2], [4.6 + sw, -.3], '#2c2420', 1.6);
-    ctx.fillStyle = '#d9d1bc'; ctx.beginPath(); ctx.arc(-7.4, -8, 1.8, 0, 7); ctx.fill();
-    ctx.strokeStyle = '#4a3b32'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(5.6, -8.2); ctx.lineTo(hx - .6, hy + .6); ctx.stroke();
-    ctx.fillStyle = '#5a4538'; ctx.beginPath(); ctx.ellipse(hx + .6, hy, 2.9, 2.1, gr ? .8 : .25, 0, 7); ctx.fill();
-    ctx.fillStyle = '#7a6354'; ctx.beginPath(); ctx.ellipse(hx + 2.8, hy + .8, 1.2, .9, 0, 0, 7); ctx.fill();
-    poly(ctx, [[hx - 1.6, hy - .2], [hx - 4.6, hy + .6], [hx - 2, hy + 1.6]], '#3f2f27');
-    ctx.fillStyle = '#efe8d6'; ctx.beginPath(); ctx.arc(hx - .6, hy - 2, 1.5, 0, 7); ctx.fill();
-    ctx.fillStyle = '#e8d890'; ctx.beginPath(); ctx.arc(hx + .9, hy - .4, .5, 0, 7); ctx.fill(); ctx.fillStyle = '#111'; ctx.fillRect(hx + .8, hy - .9, .3, 1);
-    ctx.restore();
-  }
-  function drawOstrich(h) {
-    var q = px(h.x, h.z, ELEV), mv = h.peck <= 0 && h.t <= 0, sw = mv ? Math.sin(h.ph) * 3.2 : 0, gr = h.peck > 0, g,
-        hx = gr ? 15 : 12, hy = gr ? -4 : -35 + (mv ? Math.sin(h.ph * 2) * .6 : 0), lc = '#e0bfae';
-    ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1.55 * h.fx, 1.55); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.beginPath(); ctx.ellipse(0, .9, 10, 2.6, 0, 0, 7); ctx.fill();
-    ln(ctx, [-1.4, -14], [-1.6 - sw * .6, -7.5], '#cba797', 3.2); ln(ctx, [-1.6 - sw * .6, -7.5], [-1.2 - sw, -.8], '#cba797', 2); ln(ctx, [-1.2 - sw, -.6], [1 - sw, -.4], '#cba797', 1.8);
-    g = ctx.createRadialGradient(-2, -21, 1, 0, -17, 10); g.addColorStop(0, '#3d3632'); g.addColorStop(1, '#14110f');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, -17.5, 8.6, 6.4, -.1, 0, 7); ctx.fill();
-    ctx.fillStyle = '#f6f2e8'; ctx.beginPath(); ctx.ellipse(-8.4, -19, 4.2, 3.3, -.3, 0, 7); ctx.ellipse(-6.4, -22, 3.2, 2.2, -.5, 0, 7); ctx.fill();         // ريش الذيل الأبيض
-    ctx.fillStyle = '#e9e4d6'; ctx.beginPath(); ctx.ellipse(-1.5, -16.5, 5.4, 3.7, .15, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(90,80,60,.45)'; ctx.lineWidth = .6;   // الجناح
-    for (var i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 1.8 - 1, -18.5); ctx.quadraticCurveTo(i * 1.8 - 2, -16, i * 1.8 - 3, -13.6); ctx.stroke(); }
-    ln(ctx, [1, -14], [1.4 + sw * .6, -7.5], lc, 3.4); ln(ctx, [1.4 + sw * .6, -7.5], [1.8 + sw, -.8], lc, 2.1); ln(ctx, [1.8 + sw, -.6], [4 + sw, -.4], lc, 1.9);
-    ctx.strokeStyle = '#dcb9a8'; ctx.lineWidth = 3.1; ctx.beginPath(); ctx.moveTo(5.6, -20.5); ctx.quadraticCurveTo(hx - 2, hy + (gr ? -6 : 10), hx - .4, hy + .8); ctx.stroke();
-    ctx.fillStyle = '#d7b3a2'; ctx.beginPath(); ctx.ellipse(hx + .4, hy, 2.9, 1.9, gr ? .6 : .1, 0, 7); ctx.fill();
-    ctx.fillStyle = '#efe0cf'; ctx.beginPath(); ctx.ellipse(hx + 3.2, hy + .5, 1.9, .9, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hx + .8, hy - .4, .9, 0, 7); ctx.fill(); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(hx + 1, hy - .4, .5, 0, 7); ctx.fill();
-    ctx.restore();
   }
   // ---- أرض النعاج والنعام ----
   var sheeps = [], ostrs = [], curRanch3 = '';
