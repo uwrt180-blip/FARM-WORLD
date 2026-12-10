@@ -9,7 +9,7 @@
   function fitView() { zoom = clamp(Math.min(VW / 780, (VH - 120) / 560), .36, 1.1); }   // يناسب الشاشة الطولية والعرضية
   var cache = null, objs = [], needObjs = true, needCache = true, parts = [], spr = {}, ripples = [], clouds = [], time = 0, last = 0;
   var World = FW.World = {};
-  var TRK0 = -18.5, TRK1 = 28.5, TL = TRK1 - TRK0, MALL = { x: -31, z: -30, w: 8, d: 7 }, LOT = { x0: -19, x1: 30, z0: -33, z1: -21.6 };   // سكة القطار خلف النهر + مكان المول
+  var TX0 = -15, TX1 = 24, TZ0 = -18.5, TZ1 = 24, TW = TX1 - TX0, TH = TZ1 - TZ0, LP = 2 * TW + 2 * TH, MALL = { x: -31, z: -30, w: 8, d: 7 }, LOT = { x0: -19, x1: 30, z0: -33, z1: -21.6 };   // سكة القطار خلف النهر + مكان المول
 
   function rng(s) { return function () { s |= 0; s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function hash(x, z) { var h = Math.imul(x * 374761393 + z * 668265263 | 0, 1274126177); h ^= h >>> 13; return (Math.imul(h, 1103515245) >>> 0) / 4294967296; }
@@ -373,16 +373,15 @@
 
   /* ---------- السكة والقطار ---------- */
   function trainPos(u) {
-    var L4 = 4 * TL, side, t;
-    u = ((u % L4) + L4) % L4; side = Math.floor(u / TL); t = u - side * TL;
-    if (side === 0) return { x: TRK0 + t, z: TRK0, ax: 'x', dir: 1 };
-    if (side === 1) return { x: TRK1, z: TRK0 + t, ax: 'z', dir: 1 };
-    if (side === 2) return { x: TRK1 - t, z: TRK1, ax: 'x', dir: -1 };
-    return { x: TRK0, z: TRK1 - t, ax: 'z', dir: -1 };
+    u = ((u % LP) + LP) % LP;
+    if (u < TW) return { x: TX0 + u, z: TZ0, ax: 'x', dir: 1 };
+    u -= TW; if (u < TH) return { x: TX1, z: TZ0 + u, ax: 'z', dir: 1 };
+    u -= TH; if (u < TW) return { x: TX1 - u, z: TZ1, ax: 'x', dir: -1 };
+    u -= TW; return { x: TX0, z: TZ1 - u, ax: 'z', dir: -1 };
   }
-  var STOP_U = 11, VMAX = 2.2, ACC = 1.2, DWELL = 7, tr = { u: 150, v: VMAX, st: 'go', t: 0 };
+  var STOP_U = -7.5 - TX0, VMAX = 2.2, ACC = 1.2, DWELL = 7, tr = { u: 150, v: VMAX, st: 'go', t: 0 };
   function stepTrain(dt) {
-    var L4 = 4 * TL, d;
+    var L4 = LP, d;
     if (tr.st === 'dwell') { tr.t -= dt; if (tr.t <= 0) { tr.st = 'go'; tr.u += .06; } return; }
     d = (((STOP_U - tr.u) % L4) + L4) % L4;
     tr.v = Math.min(VMAX, tr.v + ACC * dt, Math.sqrt(2 * ACC * d) + .25);
@@ -420,7 +419,7 @@
     }
   }
   /* ---------- شاحنة نقل المنتجات: تجي من الطريق العام، تقف قدام بيت المزارع، تحمّل وتروح للسوق ثم ترجع بالعملات ---------- */
-  var TKC = C.TRUCK, TK_V = 3.2, TKP = null, TK_STOP = 26;
+  var TKC = C.TRUCK, TK_V = 1.8, TKP = null, TK_STOP = 26;
   var TK_S0 = TK_V * (TKC.ARR / 1000 - 2 * 4 / TK_V) + 4, TK_S1 = 3 + TK_V * (TKC.LEAVE / 1000 - 2 * 3 / TK_V);   // مسافة الوصول والمغادرة
   var TK_ROUTES = [   // الطريق يجي من الغابة الشرقية
     { pts: [[TKC.STOP.x + TK_S0, TKC.STOP.z], [TKC.STOP.x, TKC.STOP.z], [TKC.STOP.x + TK_S1, TKC.STOP.z]] },   // الطريق الغربي انشال (مكانه الملاهي): تجي من الشرق وترجع للشرق
@@ -531,21 +530,23 @@
     ctx.save(); ctx.translate(a[0], a[1]); ctx.transform(1, .5, 0, 1, 0, 0); ctx.fillStyle = '#ffe9a0'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('محطة القطار', (x1 - x0 - 1.6) * HW / 2, 7); ctx.restore();
   }
   function drawBankStuff() {
-    var mx = MALL.x - 1, mz = MALL.z - 1, ex = MALL.x + MALL.w + 3, ez = MALL.z + MALL.d + 3, a = TRK0, b = TRK1, t, q, e;
-    poly(ctx, [px(-20, -20.1, 0), px(-15, -20.1, 0), px(-15, -19.3, 0), px(-20, -19.3, 0)], '#a9a79d');
+    var mx = MALL.x - 1, mz = MALL.z - 1, ex = MALL.x + MALL.w + 3, ez = MALL.z + MALL.d + 3, t, q, e;
+    function rq(a, b, c, d) { return [px(a, b, 0), px(c, b, 0), px(c, d, 0), px(a, d, 0)]; }
     poly(ctx, [px(-15, -20.5, 0), px(-6, -20.5, 0), px(-6, -19, 0), px(-15, -19, 0)], lg(ctx, px(-15, -20.5, 0)[1], px(-6, -19, 0)[1], '#d6d2c6', '#bdb9ac'), '#9a968a', 1.5);
     ln(ctx, px(-15, -19.08, 0), px(-6, -19.08, 0), '#e9d98c', 2);
-    poly(ctx, sq(a, b), null, '#a79f8a', 24);
+    poly(ctx, rq(TX0, TZ0, TX1, TZ1), null, '#a79f8a', 24);
     ctx.strokeStyle = '#5a4630'; ctx.lineWidth = 3; ctx.beginPath();
-    for (t = a; t <= b; t += .55) {
-      q = px(t, a - .32, 0); e = px(t, a + .32, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]);
-      q = px(t, b - .32, 0); e = px(t, b + .32, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]);
-      q = px(a - .32, t, 0); e = px(a + .32, t, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]);
-      q = px(b - .32, t, 0); e = px(b + .32, t, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]);
+    for (t = TX0; t <= TX1; t += .55) {
+      q = px(t, TZ0 - .32, 0); e = px(t, TZ0 + .32, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]);
+      q = px(t, TZ1 - .32, 0); e = px(t, TZ1 + .32, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]);
+    }
+    for (t = TZ0; t <= TZ1; t += .55) {
+      q = px(TX0 - .32, t, 0); e = px(TX0 + .32, t, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]);
+      q = px(TX1 - .32, t, 0); e = px(TX1 + .32, t, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]);
     }
     ctx.stroke();
-    poly(ctx, sq(a - .2, b + .2), null, '#4b4f55', 2.2); poly(ctx, sq(a + .2, b - .2), null, '#4b4f55', 2.2);
-    [[21, 54], [-17.6, -11]].forEach(function (e) {   // طريق الغابة: الشاحنة تجي وتروح منه
+    poly(ctx, rq(TX0 - .2, TZ0 - .2, TX1 + .2, TZ1 + .2), null, '#4b4f55', 2.2); poly(ctx, rq(TX0 + .2, TZ0 + .2, TX1 - .2, TZ1 - .2), null, '#4b4f55', 2.2);
+    [[21, TX1 + 1.5]].forEach(function (e) {   // طريق الغابة: الشاحنة تجي وتروح منه
       var z0 = TKC.STOP.z - .75, z1 = TKC.STOP.z + .75;
       poly(ctx, [px(e[0], z0 - .25, 0), px(e[1], z0 - .25, 0), px(e[1], z1 + .25, 0), px(e[0], z1 + .25, 0)], '#a99a78');
       poly(ctx, [px(e[0], z0, 0), px(e[1], z0, 0), px(e[1], z1, 0), px(e[0], z1, 0)], '#6d7075');
@@ -571,7 +572,7 @@
   var LANE = [{ dir: 1, z: -12.3, vmax: 2.6, next: 2 }, { dir: -1, z: -14.7, vmax: 2.6, next: 4 }];   // السير على اليمين: ذهاب (شرق) وإياب (غرب)
   var XW = { kind: 'road', x0: -1.6, x1: .6, z0: -15.9, z1: -11.1, cx: -.5, cz: -13.5, busy: false, waiting: false };   // ممر المشاة (امتداد طريق المزرعة الداخلي)
   var ZONES = [XW], STOPX = [XW.x0 - .5, XW.x1 + .5];   // خط التوقف لكل اتجاه
-  var RGATE = [{ x: TRK0, u: 3 * TL + (TRK1 - RD.zc), k: 0, shut: false }, { x: TRK1, u: TL + (RD.zc - TRK0), k: 0, shut: false }];   // تقاطعا السكة مع الشارع
+  var RGATE = [{ x: TX0, u: 2 * TW + TH + (TZ1 - RD.zc), k: 0, shut: false }, { x: TX1, u: TW + (RD.zc - TZ0), k: 0, shut: false }];   // تقاطعا السكة مع الشارع
   var VEH = [], trainPts = [], STREET = [], ROADP = [], SIG = { ph: 'G', t: 0 };
 
   function zoneHas(Z, x, z) { return x >= Z.x0 && x <= Z.x1 && z >= Z.z0 && z <= Z.z1; }
@@ -593,7 +594,7 @@
     else if (S.t > 1.6 && !XW.busy) { S.ph = 'G'; S.t = 0; }
   }
   function gateShut(g) {   // القطار قريب من التقاطع (قبله بـ 7 مربعات أو لسه ما عبر)
-    var L4 = 4 * TL, i, d;
+    var L4 = LP, i, d;
     for (i = 0; i < 6; i++) { d = mod(g.u - (tr.u - i * 1.8) + L4 / 2, L4) - L4 / 2; if (d > -2 && d < 8.5) return true; }
     return false;
   }
@@ -2098,10 +2099,6 @@
       if (hash(x + 500, z + 500) < .05) { var kk = hash(z, x * 3); bankTrees.push({ k: 'tree', x: x, z: z, v: kk < .35 ? 1 : kk < .88 ? 0 : 2, sc: 1.5 + hash(x, z * 7) * .6, s: x + z }); }
     }
     function roadTree(x, z) { var kk = hash(z, x * 3); bankTrees.push({ k: 'tree', x: x, z: z, v: kk < .35 ? 1 : kk < .88 ? 0 : 2, sc: 1.6 + hash(x, z * 7) * .5, s: x + z }); }
-    for (i = 0; i < 10; i++) [[33, 1]].forEach(function (e) {   // أشجار على جانبي الطريق + سدّ الغابة بنهايته
-      roadTree(e[0] + e[1] * (i * 2.3), 7.6 + (i % 2) * .6);
-    });
-    [[46.5, 1]].forEach(function (e) { for (i = 0; i < 4; i++) { roadTree(e[0] + e[1] * (i % 2) * 1.8, 8.4 + i * 1.7); roadTree(e[0] + e[1] * 3.4, 9 + i * 1.5); } });
     for (i = 0; i < 4; i++) clouds.push({ x: RV0 + r() * 50, z: RV0 + r() * 50, s: .6 + r() * .6 });
     fitView(); cam.x = 5; cam.z = 6;
     last = Date.now();
